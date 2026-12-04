@@ -51,8 +51,18 @@ public record CavePass() implements Feature {
         ChunkAccess chunk = level.getChunk(x0 >> 4, z0 >> 4);
         IntBinaryOperator surface = (x, z) -> chunk.getHeight(Heightmap.Types.OCEAN_FLOOR_WG, x & 15, z & 15);
         redistributeOres(level, random, box, surface);
+        // Clear debris floating in this chunk's caves before decorating them.
+        settleChunk(level, box, surface);
         decorateZones(level, random, box, surface, null);
         return true;
+    }
+
+    /** Removes floaters in {@code box}; clumps may be traced into the neighbouring chunks. Returns blocks removed. */
+    public static int settleChunk(WorldGenLevel level, BoundingBox box, IntBinaryOperator surface) {
+        BoundingBox around = new BoundingBox(box.minX() - 16, level.getMinY() + 5, box.minZ() - 16, box.maxX() + 16, level.getMaxY() - 1, box.maxZ() + 16);
+        Settle s = new Settle(level, around);
+        s.scan(new BoundingBox(box.minX(), level.getMinY() + 6, box.minZ(), box.maxX(), box.maxY(), box.maxZ()), (x, z) -> surface.applyAsInt(x, z) - 6);
+        return s.removed();
     }
 
     private static boolean exposed(WorldGenLevel level, BlockPos p) {

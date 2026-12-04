@@ -38,7 +38,7 @@ public record CaveShapeFeature(Shape shape) implements Feature {
         Gen g = new Gen(level, random, origin);
         switch (shape) {
             case LAVA_TUBE -> lavaTube(g);
-            case SINKHOLE -> { return sinkhole(g); }
+            case SINKHOLE -> { boolean ok = sinkhole(g); g.settle(); return ok; }
             case HONEYCOMB -> honeycomb(g);
             case COLUMN_FOREST -> columnForest(g);
             case NATURAL_BRIDGE -> naturalBridge(g);
@@ -49,6 +49,7 @@ public record CaveShapeFeature(Shape shape) implements Feature {
             case WATERFALL_CAVERN -> waterfallCavern(g);
             case RIBCAGE_CAVE -> ribcage(g);
         }
+        g.settle();
         return !g.carved.isEmpty();
     }
 
@@ -272,15 +273,18 @@ public record CaveShapeFeature(Shape shape) implements Feature {
             double a = r.nextDouble() * Math.PI * 2, d = Math.sqrt(r.nextDouble()) * 0.8;
             double bx = ox + Math.cos(a) * rx * d, bz = oz + Math.sin(a) * rz * d, br = 1.4 + r.nextDouble() * 1.6;
             BlockState s = rubble[r.nextInt(rubble.length)];
+            // Rest the boulder on the real floor under its centre, which dips toward the cavern's edge.
+            int ground = floor;
+            while (ground > floor - 6 && !g.solid(m.set(Mth.floor(bx), ground - 1, Mth.floor(bz)))) ground--;
             for (int x = (int) -br - 1; x <= br + 1; x++) for (int y = 0; y <= br + 1; y++) for (int z = (int) -br - 1; z <= br + 1; z++) {
                 if (x * x + y * y * 1.4 + z * z > br * br) continue;
-                m.set(Mth.floor(bx) + x, floor + y, Mth.floor(bz) + z);
+                m.set(Mth.floor(bx) + x, ground + y, Mth.floor(bz) + z);
                 if (g.carved.contains(m.asLong())) g.fill(m, r.nextInt(4) == 0 ? rubble[r.nextInt(rubble.length)] : s);
             }
         }
         for (long l : g.carved) { // loose scree
             BlockPos p = BlockPos.of(l);
-            if (p.getY() == floor && r.nextInt(5) == 0 && g.get(p).isAir()) g.set(p, rubble[r.nextInt(rubble.length)]);
+            if (p.getY() <= floor && r.nextInt(5) == 0 && g.get(p).isAir() && g.solid(p.below())) g.set(p, rubble[r.nextInt(rubble.length)]);
         }
     }
 

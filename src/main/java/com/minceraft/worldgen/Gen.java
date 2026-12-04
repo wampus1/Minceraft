@@ -123,6 +123,18 @@ public final class Gen {
         }
     }
 
+    /** Area this feature may touch, as a box. */
+    public net.minecraft.world.level.levelgen.structure.BoundingBox bounds() {
+        return new net.minecraft.world.level.levelgen.structure.BoundingBox(minX, level.getMinY() + 5, minZ, maxX, level.getMaxY() - 1, maxZ);
+    }
+
+    /** Clears anything left floating next to the space this feature carved. Returns blocks removed. */
+    public int settle() {
+        Settle s = new Settle(level, bounds());
+        s.around(new java.util.ArrayList<>(carved));
+        return s.removed();
+    }
+
     /** Solid enough to stand on / hold fluid. */
     public boolean solid(BlockPos p) {
         BlockState s = get(p);

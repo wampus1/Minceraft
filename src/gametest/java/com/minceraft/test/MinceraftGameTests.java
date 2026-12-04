@@ -1176,4 +1176,38 @@ public class MinceraftGameTests {
         }
         h.succeed();
     }
+
+    @GameTest(maxTicks = 40)
+    public void settleClearsFloatingDebrisOnly(GameTestHelper h) {
+        var level = h.getLevel();
+        var B = net.minecraft.world.level.block.Blocks.STONE.defaultBlockState();
+        var air = net.minecraft.world.level.block.Blocks.CAVE_AIR.defaultBlockState();
+        BlockPos o = h.absolutePos(new BlockPos(1, 1, 1));
+        // A hollow 11x9x11 stone box.
+        for (var p : BlockPos.betweenClosed(o, o.offset(10, 8, 10))) {
+            boolean shell = p.getX() == o.getX() || p.getX() == o.getX() + 10 || p.getY() == o.getY() || p.getY() == o.getY() + 8
+                    || p.getZ() == o.getZ() || p.getZ() == o.getZ() + 10;
+            level.setBlock(p, shell ? B : air, 2);
+        }
+        BlockPos floater = o.offset(3, 4, 3), mushroom = o.offset(6, 3, 6), wallBlock = o.offset(1, 4, 5), root = o.offset(5, 7, 2), wet = o.offset(8, 3, 8);
+        level.setBlock(floater, B, 2);
+        level.setBlock(floater.above(), net.minecraft.world.level.block.Blocks.ANDESITE.defaultBlockState(), 2);
+        level.setBlock(mushroom, net.minecraft.world.level.block.Blocks.BROWN_MUSHROOM_BLOCK.defaultBlockState(), 2);
+        level.setBlock(wallBlock, net.minecraft.world.level.block.Blocks.ROOTED_DIRT.defaultBlockState(), 2);
+        level.setBlock(root, net.minecraft.world.level.block.Blocks.MANGROVE_ROOTS.defaultBlockState(), 2);
+        level.setBlock(root.below(), net.minecraft.world.level.block.Blocks.MANGROVE_ROOTS.defaultBlockState(), 2);
+        level.setBlock(wet, B, 2);
+        level.setBlock(wet.below(), net.minecraft.world.level.block.Blocks.WATER.defaultBlockState(), 2);
+        var settle = new com.minceraft.worldgen.Settle(level, new net.minecraft.world.level.levelgen.structure.BoundingBox(
+                o.getX() - 2, o.getY() - 2, o.getZ() - 2, o.getX() + 12, o.getY() + 10, o.getZ() + 12));
+        for (var p : BlockPos.betweenClosed(o.offset(1, 1, 1), o.offset(9, 7, 9))) settle.check(p);
+        check(h, level.getBlockState(floater).isAir() && level.getBlockState(floater.above()).isAir(), "floating rock left behind");
+        check(h, level.getBlockState(mushroom).isAir(), "floating mushroom block left behind");
+        check(h, level.getBlockState(wallBlock).is(net.minecraft.world.level.block.Blocks.ROOTED_DIRT), "wall decoration removed");
+        check(h, level.getBlockState(root.below()).is(net.minecraft.world.level.block.Blocks.MANGROVE_ROOTS), "hanging roots removed");
+        check(h, level.getBlockState(wet).is(net.minecraft.world.level.block.Blocks.STONE), "block touching water removed");
+        check(h, settle.removed() == 3, "removed " + settle.removed());
+        for (var p : BlockPos.betweenClosed(o, o.offset(10, 8, 10))) level.setBlock(p, air, 2);
+        h.succeed();
+    }
 }
