@@ -60,7 +60,7 @@ public final class ModCommands {
                     ServerPlayer p = c.getSource().getPlayerOrException();
                     // The figure stands in front of you, facing you, holding its heart out at you.
                     Direction facing = p.getDirection().getOpposite();
-                    BlockPos pos = p.blockPosition().relative(p.getDirection(), 2).above(com.minceraft.statue.StatueBuilder.HEART_UP);
+                    BlockPos pos = com.minceraft.statue.StatueBuilder.heartFor(p.blockPosition().relative(p.getDirection(), com.minceraft.statue.StatueBuilder.BASE_HALF + 2), facing);
                     com.minceraft.statue.StatueBuilder.build(p.level(), pos, facing);
                     c.getSource().sendSuccess(() -> Msg.tr("admin.statue_placed", pos.toShortString()), true);
                     return 1;

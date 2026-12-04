@@ -1207,17 +1207,37 @@ public class MinceraftGameTests {
         var heart = h.absolutePos(new BlockPos(4, 5, 4));
         com.minceraft.statue.StatueBuilder.build(level, heart, net.minecraft.core.Direction.NORTH);
         check(h, level.getBlockState(heart).is(com.minceraft.registry.ModBlocks.STATUE), "no heart block");
-        // Plinth centre: 2 behind (south of) the heart and 4 below.
-        var origin = heart.south(2).below(4);
-        check(h, level.getBlockState(origin.offset(2, 0, 2)).is(net.minecraft.world.level.block.Blocks.CHISELED_STONE_BRICKS), "no plinth corner");
-        check(h, level.getBlockState(origin.above(6)).is(net.minecraft.world.level.block.Blocks.CHISELED_STONE_BRICKS), "no head");
-        check(h, level.getBlockState(origin.above(5).east(2)).is(net.minecraft.world.level.block.Blocks.POLISHED_ANDESITE), "no shoulder");
-        check(h, level.getBlockState(heart.east()).is(net.minecraft.world.level.block.Blocks.POLISHED_ANDESITE_SLAB)
-                && level.getBlockState(heart.west()).is(net.minecraft.world.level.block.Blocks.POLISHED_ANDESITE_SLAB), "no hands beside heart");
-        check(h, com.minceraft.statue.StatueBuilder.isPartOfStatue(level, origin.above(3)), "robe not part of statue");
+        // Base centre: HEART_FORWARD behind (south of) the heart and HEART_UP below.
+        var origin = heart.south(com.minceraft.statue.StatueBuilder.HEART_FORWARD).below(com.minceraft.statue.StatueBuilder.HEART_UP);
+        int half = com.minceraft.statue.StatueBuilder.BASE_HALF, top = com.minceraft.statue.StatueBuilder.HEIGHT;
+        check(h, level.getBlockState(origin.offset(half, 0, half)).is(net.minecraft.world.level.block.Blocks.CHISELED_STONE_BRICKS), "no base corner");
+        check(h, level.getBlockState(origin.above(top - 3)).is(net.minecraft.world.level.block.Blocks.SMOOTH_SANDSTONE), "no conical cap");
+        check(h, level.getBlockState(origin.above(14).north(2)).is(net.minecraft.world.level.block.Blocks.CUT_SANDSTONE), "no beard");
+        check(h, level.getBlockState(heart.below()).is(net.minecraft.world.level.block.Blocks.CUT_SANDSTONE_SLAB), "no palms under heart");
+        check(h, level.getBlockState(heart.east()).is(net.minecraft.world.level.block.Blocks.SMOOTH_SANDSTONE_SLAB)
+                && level.getBlockState(heart.west()).is(net.minecraft.world.level.block.Blocks.SMOOTH_SANDSTONE_SLAB), "no fingers beside heart");
+        check(h, com.minceraft.statue.StatueBuilder.isPartOfStatue(level, origin.above(5)), "robe not part of statue");
+        check(h, com.minceraft.statue.StatueBuilder.isPartOfStatue(level, origin.above(top - 1)), "cap not part of statue");
         int solid = 0;
-        for (var p : BlockPos.betweenClosed(origin.offset(-2, 0, -2), origin.offset(2, 8, 2))) if (!level.getBlockState(p).isAir()) solid++;
-        check(h, solid >= 45 && solid <= 90, "statue size " + solid);
+        StringBuilder front = new StringBuilder();
+        for (int y = top; y >= 0; y--) {
+            front.append('\n');
+            for (int x = -half; x <= half; x++) {
+                char c = ' ';
+                for (int z = -half - 1; z <= half + 1 && c == ' '; z++) { // looking from the north, nearest block wins
+                    var st = level.getBlockState(origin.offset(x, y, z));
+                    if (!st.isAir()) c = st.is(com.minceraft.registry.ModBlocks.STATUE) ? 'H' : st.getBlock().getName().getString().charAt(0);
+                }
+                front.append(c);
+            }
+        }
+        for (var p : BlockPos.betweenClosed(origin.offset(-half, 0, -half), origin.offset(half, top, half))) if (!level.getBlockState(p).isAir()) solid++;
+        check(h, solid >= 250 && solid <= 700, "statue size " + solid + front);
+        if (Boolean.getBoolean("minceraft.dumpStatue")) // for tools/preview: one line per block
+            for (var p : BlockPos.betweenClosed(origin.offset(-half - 1, 0, -half - 1), origin.offset(half + 1, top, half + 1))) {
+                var st = level.getBlockState(p);
+                if (!st.isAir()) System.out.println("STATUEBLOCK " + (p.getX() - origin.getX()) + " " + (p.getY() - origin.getY()) + " " + (p.getZ() - origin.getZ()) + " " + st);
+            }
         h.runAfterDelay(40, () -> {
             var hearts = level.getEntitiesOfClass(net.minecraft.world.entity.Display.ItemDisplay.class, new net.minecraft.world.phys.AABB(heart).inflate(1),
                     d -> d.entityTags().contains(com.minceraft.statue.StatueBuilder.HEART_TAG));
@@ -1225,10 +1245,36 @@ public class MinceraftGameTests {
             check(h, hearts.get(0).getItemStack().is(com.minceraft.registry.ModItems.HEART_TOKEN), "heart shows wrong item");
             level.setBlockAndUpdate(heart, net.minecraft.world.level.block.Blocks.AIR.defaultBlockState());
             check(h, hearts.get(0).isRemoved(), "heart display left behind");
-            for (var p : BlockPos.betweenClosed(origin.offset(-2, 0, -2), origin.offset(2, 8, 2)))
+            for (var p : BlockPos.betweenClosed(origin.offset(-half - 1, 0, -half - 1), origin.offset(half + 1, top, half + 1)))
                 level.setBlock(p, net.minecraft.world.level.block.Blocks.AIR.defaultBlockState(), 2);
             h.succeed();
         });
+    }
+
+    @GameTest
+    public void statueScreenMakesGiftsAndListsNearbyPlayers(GameTestHelper h) {
+        var level = h.getLevel();
+        var heart = h.absolutePos(new BlockPos(1, 3, 1));
+        level.setBlockAndUpdate(heart, com.minceraft.registry.ModBlocks.STATUE.defaultBlockState());
+        ServerPlayer p = player(h, "pilgrim");
+        ServerPlayer friend = player(h, "friend");
+        var rec = com.minceraft.data.MinceraftState.get(level.getServer()).player(p);
+        rec.activeDaysSinceGift = 1000;
+        com.minceraft.statue.StatueMenu.open(p, heart);
+        check(h, p.containerMenu instanceof com.minceraft.statue.StatueMenu, "statue screen not open: " + p.containerMenu);
+        var menu = (com.minceraft.statue.StatueMenu) p.containerMenu;
+        check(h, menu.opening().nearby().size() == 1 && menu.opening().nearby().get(0).name().equals("friend"), "nearby: " + menu.opening().nearby());
+        check(h, menu.giftReady() && menu.hearts() == rec.maxHearts, "live data not synced");
+        menu.clickMenuButton(p, com.minceraft.statue.StatueMenu.GIFT);
+        boolean token = false;
+        for (int i = 0; i < p.getInventory().getContainerSize(); i++) token |= p.getInventory().getItem(i).is(com.minceraft.registry.ModItems.HEART_TOKEN);
+        check(h, token, "no heart gift made");
+        check(h, !menu.giftReady(), "gift still ready after making it");
+        check(h, !menu.clickMenuButton(p, com.minceraft.statue.StatueMenu.GIVE_ONE + 5), "giving to a missing row accepted");
+        p.closeContainer();
+        level.setBlockAndUpdate(heart, net.minecraft.world.level.block.Blocks.AIR.defaultBlockState());
+        cleanup(h);
+        h.succeed();
     }
 
     @GameTest(maxTicks = 120)

@@ -12,6 +12,10 @@ public final class ModMenus {
     public static final MenuType<ShrineMenu> SHRINE = Registry.register(BuiltInRegistries.MENU,
             Identifier.fromNamespaceAndPath(Minceraft.MOD_ID, "delvers_shrine"), new MenuType<>(ShrineMenu::new, FeatureFlags.VANILLA_SET));
 
+    public static final MenuType<com.minceraft.statue.StatueMenu> STATUE = Registry.register(BuiltInRegistries.MENU,
+            Identifier.fromNamespaceAndPath(Minceraft.MOD_ID, "statue"),
+            new net.fabricmc.fabric.api.menu.v1.ExtendedMenuType<>(com.minceraft.statue.StatueMenu::new, com.minceraft.statue.StatueMenu.Opening.CODEC));
+
     private ModMenus() {}
 
     public static void init() {}

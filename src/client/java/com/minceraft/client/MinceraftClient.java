@@ -13,5 +13,6 @@ public class MinceraftClient implements ClientModInitializer {
         ClientDisturbance.init();
         ClientBoons.init();
         net.minecraft.client.gui.screens.MenuScreens.register(com.minceraft.registry.ModMenus.SHRINE, com.minceraft.client.screen.ShrineScreen::new);
+        net.minecraft.client.gui.screens.MenuScreens.register(com.minceraft.registry.ModMenus.STATUE, com.minceraft.client.screen.StatueScreen::new);
     }
 }

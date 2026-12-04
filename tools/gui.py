@@ -83,5 +83,26 @@ def shrine():
     os.makedirs(os.path.join(ROOT, 'gui/container'), exist_ok=True)
     im.save(os.path.join(ROOT, 'gui/container/delvers_shrine.png'))
 
+def statue():
+    """The Statue of the Ages screen (216x174): hearts tray, gift tray with a progress trough, list of nearby
+    players. Buttons are vanilla widgets drawn by the screen."""
+    im = Image.new('RGBA', (256, 256), (0, 0, 0, 0))
+    panel(im, 0, 0, 216, 174)
+    sand, sand_dark = hexc('#d8c99c'), hexc('#b9a876')
+    inset(im, 7, 17, 202, 30, hexc('#5a3a3a'))           # hearts tray, a deep red like the HUD heart's shadow
+    inset(im, 7, 51, 202, 28, sand)                      # gift tray, in the statue's limestone
+    inset(im, 31, 69, 108, 6, hexc('#373737'))           # active-days trough
+    inset(im, 7, 93, 202, 50, hexc('#8b8b8b'))           # nearby players
+    px = im.load()
+    for x in range(8, 208):                              # faint courses in the limestone tray
+        for y in (59, 67):
+            if px[x, y] == sand: px[x, y] = sand_dark
+    # trough fill, drawn by the screen from (0, 180): warm heart red
+    ramp = [hexc('#ff8a8a'), hexc('#e23a3a'), hexc('#b51e1e'), hexc('#7c1010')]
+    for x in range(106):
+        for y in range(4): px[x, 180 + y] = ramp[y]
+    im.save(os.path.join(ROOT, 'gui/container/statue.png'))
+
 if __name__ == '__main__':
     shrine()
+    statue()

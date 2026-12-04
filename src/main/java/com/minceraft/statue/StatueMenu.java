@@ -6,145 +6,178 @@ import com.minceraft.data.PlayerRecord;
 import com.minceraft.hearts.HeartManager;
 import com.minceraft.hearts.HeartTokenItem;
 import com.minceraft.hearts.HeartTransfers;
-import com.minceraft.registry.ModItems;
+import com.minceraft.registry.ModMenus;
 import com.minceraft.util.Msg;
-import net.minecraft.ChatFormatting;
+import net.fabricmc.fabric.api.menu.v1.ExtendedMenuProvider;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.component.DataComponents;
+import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.ComponentSerialization;
+import net.minecraft.network.codec.ByteBufCodecs;
+import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
-import net.minecraft.world.SimpleMenuProvider;
 import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.inventory.AbstractContainerMenu;
+import net.minecraft.world.inventory.ContainerData;
+import net.minecraft.world.inventory.SimpleContainerData;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.Items;
 import net.minecraft.world.item.component.ResolvableProfile;
+import net.minecraft.world.phys.Vec3;
 
 import java.util.ArrayList;
 import java.util.List;
 
-/** The statue's menu: a main page and a page for choosing who to give hearts to. */
-public final class StatueMenu extends ButtonMenu {
-    private enum Page { MAIN, TRANSFER }
+/**
+ * The statue's own screen (client: {@code StatueScreen}): your hearts, the heart gift, the players you can give
+ * hearts to, and the way to the ages and your waiting items. No slots; buttons are menu-button clicks.
+ * The static parts come with the opening data, the live numbers are synced as container data.
+ */
+public final class StatueMenu extends AbstractContainerMenu {
+    public static final int GIFT = 0, CLAIM = 1, AGES = 2, GIVE_ONE = 100, GIVE_TWO = 200, MAX_NEARBY = 3;
+    /** Container data: max hearts, gift ready (0/1), active days until the gift, waiting claims. */
+    public static final int D_HEARTS = 0, D_READY = 1, D_DAYS = 2, D_CLAIMS = 3, D_COUNT = 4;
 
-    private static final int INFO = 4, GIFT = 10, TRANSFER = 12, AGE = 14, CLAIM = 16, BACK = 22;
-
-    private final BlockPos statuePos;
-    private Page page = Page.MAIN;
-    private final List<ServerPlayer> nearby = new ArrayList<>();
-
-    private StatueMenu(int id, Inventory inv, ServerPlayer viewer, BlockPos statuePos) {
-        super(id, inv, viewer, 3);
-        this.statuePos = statuePos;
-        draw();
+    public record Nearby(String name, int hearts, ResolvableProfile profile) {
+        public static final StreamCodec<RegistryFriendlyByteBuf, Nearby> CODEC = StreamCodec.composite(
+                ByteBufCodecs.STRING_UTF8, Nearby::name, ByteBufCodecs.VAR_INT, Nearby::hearts,
+                ResolvableProfile.STREAM_CODEC, Nearby::profile, Nearby::new);
     }
+
+    /** Sent when the screen opens. */
+    public record Opening(BlockPos pos, int cap, int floor, int giftHearts, int giftDays, int activeDayMinutes, int radius,
+                          Component age, List<Nearby> nearby) {
+        public static final StreamCodec<RegistryFriendlyByteBuf, Opening> CODEC = new StreamCodec<>() {
+            @Override
+            public Opening decode(RegistryFriendlyByteBuf buf) {
+                return new Opening(buf.readBlockPos(), buf.readVarInt(), buf.readVarInt(), buf.readVarInt(), buf.readVarInt(),
+                        buf.readVarInt(), buf.readVarInt(), ComponentSerialization.STREAM_CODEC.decode(buf),
+                        Nearby.CODEC.apply(ByteBufCodecs.list(MAX_NEARBY)).decode(buf));
+            }
+
+            @Override
+            public void encode(RegistryFriendlyByteBuf buf, Opening o) {
+                buf.writeBlockPos(o.pos); buf.writeVarInt(o.cap); buf.writeVarInt(o.floor); buf.writeVarInt(o.giftHearts);
+                buf.writeVarInt(o.giftDays); buf.writeVarInt(o.activeDayMinutes); buf.writeVarInt(o.radius);
+                ComponentSerialization.STREAM_CODEC.encode(buf, o.age);
+                Nearby.CODEC.apply(ByteBufCodecs.list(MAX_NEARBY)).encode(buf, o.nearby);
+            }
+        };
+    }
+
+    private final Opening opening;
+    private final ContainerData data;
+    private final ServerPlayer viewer;               // null on the client
+    private final List<ServerPlayer> targets;         // server: the players behind opening.nearby
+
+    /** Client side. */
+    public StatueMenu(int id, Inventory inv, Opening opening) {
+        this(id, opening, new SimpleContainerData(D_COUNT), null, List.of());
+    }
+
+    private StatueMenu(int id, Opening opening, ContainerData data, ServerPlayer viewer, List<ServerPlayer> targets) {
+        super(ModMenus.STATUE, id);
+        this.opening = opening;
+        this.data = data;
+        this.viewer = viewer;
+        this.targets = targets;
+        addDataSlots(data);
+    }
+
+    public Opening opening() { return opening; }
+    public int hearts() { return data.get(D_HEARTS); }
+    public boolean giftReady() { return data.get(D_READY) != 0; }
+    public int giftDaysLeft() { return data.get(D_DAYS); }
+    public int claims() { return data.get(D_CLAIMS); }
 
     public static void open(ServerPlayer player, BlockPos pos) {
-        player.openMenu(new SimpleMenuProvider((id, inv, p) -> new StatueMenu(id, inv, player, pos), Msg.tr("statue.title")));
-    }
-
-    private MinceraftState state() { return MinceraftState.get(viewer.level().getServer()); }
-
-    @Override
-    protected void draw() {
-        for (int i = 0; i < buttons.getContainerSize(); i++) set(i, Icons.filler());
-        if (page == Page.MAIN) drawMain(); else drawTransfer();
-    }
-
-    private void drawMain() {
         ModConfig.Hearts cfg = ModConfig.get().hearts;
-        PlayerRecord r = state().player(viewer);
-        set(INFO, Icons.of(Items.BOOK, Msg.tr("statue.info").withStyle(ChatFormatting.GOLD),
-                Msg.tr("statue.info.hearts", r.maxHearts, cfg.maxHearts),
-                Msg.tr("statue.info.floor", cfg.minHearts)));
-
-        if (r.giftReady()) {
-            set(GIFT, Icons.of(ModItems.HEART_TOKEN, Msg.tr("statue.gift").withStyle(ChatFormatting.RED),
-                    Msg.tr("statue.gift.desc", cfg.giftHearts), Msg.tr("statue.gift.ready").withStyle(ChatFormatting.GREEN)));
-        } else {
-            set(GIFT, Icons.of(Items.DYE.pick(net.minecraft.world.item.DyeColor.GRAY), Msg.tr("statue.gift").withStyle(ChatFormatting.DARK_GRAY),
-                    Msg.tr("statue.gift.desc", cfg.giftHearts), Msg.tr("statue.gift.wait", r.giftDaysRemaining()).withStyle(ChatFormatting.YELLOW),
-                    Msg.tr("statue.gift.active_day", cfg.activeDayMinutes)));
+        List<ServerPlayer> targets = new ArrayList<>();
+        List<Nearby> nearby = new ArrayList<>();
+        for (ServerPlayer p : player.level().getServer().getPlayerList().getPlayers()) {
+            if (p == player || p.level() != player.level() || !p.blockPosition().closerThan(pos, cfg.transferRadius) || nearby.size() >= MAX_NEARBY) continue;
+            targets.add(p);
+            nearby.add(new Nearby(p.getGameProfile().name(), HeartManager.hearts(p), ResolvableProfile.createResolved(p.getGameProfile())));
         }
-        set(TRANSFER, Icons.of(Items.DYE.pick(net.minecraft.world.item.DyeColor.RED), Msg.tr("statue.transfer").withStyle(ChatFormatting.LIGHT_PURPLE),
-                Msg.tr("statue.transfer.desc")));
-        set(AGE, Icons.of(Items.CLOCK, Msg.tr("statue.age").withStyle(ChatFormatting.AQUA),
-                Msg.tr("age.current", com.minceraft.age.AgeManager.name(com.minceraft.age.AgeManager.current())), Msg.tr("statue.age.desc")));
-        int claims = state().claims(viewer.getUUID()).size();
-        set(CLAIM, Icons.of(claims > 0 ? Items.CHEST : Items.BARREL, Msg.tr("statue.claim").withStyle(ChatFormatting.YELLOW),
-                Msg.tr("statue.claim.count", claims)));
+        Opening opening = new Opening(pos.immutable(), Math.max(cfg.maxHearts, state(player).player(player).maxHearts), cfg.minHearts,
+                cfg.giftHearts, cfg.giftCooldownActiveDays, cfg.activeDayMinutes, cfg.transferRadius,
+                com.minceraft.age.AgeManager.name(com.minceraft.age.AgeManager.current()), nearby);
+        player.openMenu(new ExtendedMenuProvider<Opening>() {
+            @Override public Opening getScreenOpeningData(ServerPlayer p) { return opening; }
+            @Override public Component getDisplayName() { return Msg.tr("statue.title"); }
+            @Override public AbstractContainerMenu createMenu(int id, Inventory inv, Player p) {
+                return new StatueMenu(id, opening, live(player), player, targets);
+            }
+        });
     }
 
-    private void drawTransfer() {
-        nearby.clear();
-        int radius = ModConfig.get().hearts.transferRadius;
-        for (ServerPlayer p : viewer.level().getServer().getPlayerList().getPlayers()) {
-            if (p != viewer && p.level() == viewer.level() && p.blockPosition().closerThan(statuePos, radius) && nearby.size() < 18) nearby.add(p);
-        }
-        if (nearby.isEmpty()) {
-            set(13, Icons.of(Items.BARRIER, Msg.tr("statue.transfer.nobody").withStyle(ChatFormatting.RED), Msg.tr("statue.transfer.nobody.desc", radius)));
-        }
-        for (int i = 0; i < nearby.size(); i++) {
-            ServerPlayer p = nearby.get(i);
-            ItemStack head = Icons.of(Items.PLAYER_HEAD, p.getDisplayName().copy().withStyle(ChatFormatting.YELLOW),
-                    Msg.tr("statue.transfer.hearts", HeartManager.hearts(p)),
-                    Msg.tr("statue.transfer.left"), Msg.tr("statue.transfer.right"));
-            head.set(DataComponents.PROFILE, ResolvableProfile.createResolved(p.getGameProfile()));
-            set(i, head);
-        }
-        set(BACK + 4, Icons.of(Items.ARROW, Msg.tr("statue.back")));
+    private static MinceraftState state(ServerPlayer p) { return MinceraftState.get(p.level().getServer()); }
+
+    /** The numbers that change while the screen is open, read fresh each time the menu syncs. */
+    private static ContainerData live(ServerPlayer p) {
+        return new ContainerData() {
+            @Override public int get(int i) {
+                PlayerRecord r = state(p).player(p);
+                return switch (i) {
+                    case D_HEARTS -> r.maxHearts;
+                    case D_READY -> r.giftReady() ? 1 : 0;
+                    case D_DAYS -> r.giftDaysRemaining();
+                    case D_CLAIMS -> state(p).claims(p.getUUID()).size();
+                    default -> 0;
+                };
+            }
+            @Override public void set(int i, int v) {}
+            @Override public int getCount() { return D_COUNT; }
+        };
     }
 
     @Override
-    protected void onButton(int slot, boolean right, boolean shift) {
-        if (page == Page.MAIN) {
-            switch (slot) {
-                case GIFT -> makeGift();
-                case TRANSFER -> { page = Page.TRANSFER; click(); }
-                case CLAIM -> claim();
-                case AGE -> com.minceraft.age.AgeMenu.open(viewer, statuePos);
-                default -> {}
-            }
-        } else {
-            if (slot == BACK + 4) { page = Page.MAIN; click(); return; }
-            if (slot < nearby.size()) {
-                ServerPlayer target = nearby.get(slot);
-                if (target.isRemoved()) return;
-                HeartTransfers.offer(viewer, target, right ? 2 : 1);
+    public boolean clickMenuButton(Player player, int id) {
+        if (viewer == null || player != viewer) return false;
+        switch (id) {
+            case GIFT -> makeGift();
+            case CLAIM -> claim();
+            case AGES -> com.minceraft.age.AgeMenu.open(viewer, opening.pos);
+            default -> {
+                int i = id % 100, n = id / 100;
+                if ((n != 1 && n != 2) || i >= targets.size()) return false;
+                ServerPlayer target = targets.get(i);
+                if (target.isRemoved()) { com.minceraft.util.Fx.deny(viewer); return true; }
+                HeartTransfers.offer(viewer, target, n);
                 viewer.closeContainer();
             }
         }
-    }
-
-    private void click() {
-        viewer.level().playSound(null, viewer.blockPosition(), SoundEvents.UI_BUTTON_CLICK.value(), SoundSource.PLAYERS, 0.4f, 1.0f);
+        return true;
     }
 
     private void makeGift() {
-        PlayerRecord r = state().player(viewer);
-        if (!r.giftReady()) {
-            // Not yet: the heart stays dim and the statue refuses.
-            com.minceraft.util.Fx.deny(viewer, net.minecraft.world.phys.Vec3.atCenterOf(statuePos));
-            return;
-        }
+        PlayerRecord r = state(viewer).player(viewer);
+        if (!r.giftReady()) { com.minceraft.util.Fx.deny(viewer, Vec3.atCenterOf(opening.pos)); return; }
         r.giftSerial++;
         r.activeDaysSinceGift = 0;
-        state().setDirty();
+        state(viewer).setDirty();
         Msg.give(viewer, HeartTokenItem.create(viewer, r.giftSerial));
-        viewer.level().playSound(null, statuePos, SoundEvents.AMETHYST_BLOCK_RESONATE, SoundSource.BLOCKS, 1.0f, 1.0f);
-        viewer.level().playSound(null, statuePos, SoundEvents.BEACON_POWER_SELECT, SoundSource.BLOCKS, 0.6f, 1.6f);
-        viewer.level().sendParticles(net.minecraft.core.particles.ParticleTypes.HEART, statuePos.getX() + 0.5, statuePos.getY() + 0.8, statuePos.getZ() + 0.5, 8, 0.3, 0.3, 0.3, 0.05);
+        viewer.level().playSound(null, opening.pos, SoundEvents.AMETHYST_BLOCK_RESONATE, SoundSource.BLOCKS, 1.0f, 1.0f);
+        viewer.level().playSound(null, opening.pos, SoundEvents.BEACON_POWER_SELECT, SoundSource.BLOCKS, 0.6f, 1.6f);
+        viewer.level().sendParticles(net.minecraft.core.particles.ParticleTypes.HEART, opening.pos.getX() + 0.5, opening.pos.getY() + 0.8,
+                opening.pos.getZ() + 0.5, 8, 0.3, 0.3, 0.3, 0.05);
     }
 
     private void claim() {
-        List<ItemStack> items = state().takeClaims(viewer.getUUID());
-        if (items.isEmpty()) { com.minceraft.util.Fx.deny(viewer, net.minecraft.world.phys.Vec3.atCenterOf(statuePos)); return; }
+        List<ItemStack> items = state(viewer).takeClaims(viewer.getUUID());
+        if (items.isEmpty()) { com.minceraft.util.Fx.deny(viewer, Vec3.atCenterOf(opening.pos)); return; }
         for (ItemStack s : items) Msg.give(viewer, s);
         com.minceraft.util.Fx.delivered(viewer, items.size());
-        viewer.level().playSound(null, statuePos, SoundEvents.VAULT_EJECT_ITEM, SoundSource.BLOCKS, 0.8f, 1.0f);
+        viewer.level().playSound(null, opening.pos, SoundEvents.VAULT_EJECT_ITEM, SoundSource.BLOCKS, 0.8f, 1.0f);
     }
 
-    /** Used by Component-only callers that want the menu title. */
-    public static Component title() { return Msg.tr("statue.title"); }
+    @Override
+    public ItemStack quickMoveStack(Player player, int slot) { return ItemStack.EMPTY; }
+
+    @Override
+    public boolean stillValid(Player player) {
+        return player.distanceToSqr(Vec3.atCenterOf(opening.pos)) < 24 * 24;
+    }
 }

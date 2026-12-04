@@ -48,3 +48,8 @@ java {
 }
 
 jar { from("LICENSE") { rename { "${it}_${project.archives_base_name}" } } }
+
+// ./gradlew runGameTest -PdumpStatue prints the statue's blocks for tools/statue_preview.py
+tasks.matching { it.name == "runGameTest" }.configureEach {
+    if (project.hasProperty("dumpStatue")) jvmArgs "-Dminceraft.dumpStatue=true"
+}

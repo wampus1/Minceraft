@@ -26,9 +26,9 @@ Minceraft shows rather than tells: features don't post chat messages. You learn 
 - Logging out within 15 seconds of being hit by a player counts as a death.
 
 ### The Statue of the Ages
-An operator raises it at spawn with `/minceraft statue` (or from the Operator Utilities creative tab): a robed stone figure on a plinth, 5 blocks wide and 8 tall, holding a floating heart out in front of it. Survival players can't break it. Right-click the heart to:
+An operator raises it at spawn with `/minceraft statue` (or from the Operator Utilities creative tab): a 22-block limestone figure in the style of the ancient Cypriot votary statues (a bearded man in a tall conical cap and a long robe) on a stepped stone base, cupping a floating heart in both hands. Survival players can't break it. Right-click it (the heart, or the stone empty-handed) to open its screen and:
 - **Make a Heart Gift** once every 3 *active days* (a day you play 5+ minutes). The gift gives another player +2 max hearts. You can't use your own, and it fades when your next gift is ready.
-- **Give hearts** to a player at the statue. The heart floats over your head; they take it by right-clicking you (or `/hearts accept`). If it's ignored it fades after a minute. While your heart gift is ready, the statue's heart throbs for you.
+- **Give hearts** to a player at the statue (+1 or +2 next to their name). The heart floats over your head; they take it by right-clicking you (or `/hearts accept`). If it's ignored it fades after a minute. While your heart gift is ready, the statue's heart throbs for you.
 - **See the current age and contribute** to the next one.
 - **Collect items** waiting for you. (They're also handed over automatically when you log in.)
 

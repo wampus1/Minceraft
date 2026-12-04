@@ -57,8 +57,13 @@ public final class StatueBlock extends HorizontalDirectionalBlock {
 
     @Override
     public void setPlacedBy(Level level, BlockPos pos, BlockState state, LivingEntity by, ItemStack stack) {
-        // Placed from the creative tab: raise the stone figure around it.
-        if (level instanceof ServerLevel sl && by != null) StatueBuilder.build(sl, pos, state.getValue(FACING));
+        // Placed from the creative tab: the figure rises behind where it was placed, its base starting there.
+        if (level instanceof ServerLevel sl && by != null) {
+            Direction facing = state.getValue(FACING);
+            BlockPos heart = StatueBuilder.heartFor(pos.relative(facing, -(StatueBuilder.BASE_HALF + 1)), facing);
+            sl.setBlockAndUpdate(pos, net.minecraft.world.level.block.Blocks.AIR.defaultBlockState());
+            StatueBuilder.build(sl, heart, facing);
+        }
     }
 
     @Override
@@ -93,9 +98,14 @@ public final class StatueBlock extends HorizontalDirectionalBlock {
 
     @Override
     protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player, BlockHitResult hit) {
+        return use(level, pos, player);
+    }
+
+    /** Opens the statue's menu for {@code pos}, the heart (also used when a player touches the figure's stone). */
+    static InteractionResult use(Level level, BlockPos pos, Player player) {
         if (player instanceof ServerPlayer sp) {
             // Statues from older versions have no spinning heart yet.
-            if (level instanceof ServerLevel sl && !sl.getBlockTicks().hasScheduledTick(pos, this)) sl.scheduleTick(pos, this, 1);
+            if (level instanceof ServerLevel sl && !sl.getBlockTicks().hasScheduledTick(pos, ModBlocks.STATUE)) sl.scheduleTick(pos, ModBlocks.STATUE, 1);
             level.playSound(null, pos, SoundEvents.AMETHYST_BLOCK_CHIME, SoundSource.BLOCKS, 1.0f, 0.9f);
             StatueMenu.open(sp, pos);
         }
@@ -105,7 +115,7 @@ public final class StatueBlock extends HorizontalDirectionalBlock {
     /** True if a statue block is within {@code radius} blocks of the player. */
     public static boolean isNearStatue(ServerPlayer player, int radius) {
         BlockPos center = player.blockPosition();
-        for (BlockPos p : BlockPos.betweenClosed(center.offset(-radius, -6, -radius), center.offset(radius, 6, radius))) {
+        for (BlockPos p : BlockPos.betweenClosed(center.offset(-radius, -6, -radius), center.offset(radius, StatueBuilder.HEART_UP + 2, radius))) {
             if (player.level().getBlockState(p).is(ModBlocks.STATUE)) return true;
         }
         return false;
