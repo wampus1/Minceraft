@@ -22,6 +22,19 @@ public final class ModConfig {
     public Ages ages = new Ages();
     public Caving caving = new Caving();
     public Shrine shrine = new Shrine();
+    public Food food = new Food();
+    /** Bumped when a default changes, so {@link #migrate} can move untouched old defaults to the new ones. */
+    public int configVersion = VERSION;
+    private static final int VERSION = 2;
+
+    public static final class Food {
+        /** Hearty food (nutrition 5+) heals this many half-hearts per point of nutrition, instantly. */
+        public float heartyHealPerNutrition = 0.8f;
+        /** Hearty food takes this long to eat at nutrition 5, plus {@code heartyEatPerNutrition} s per point above. */
+        public float heartyEatSeconds = 1.5f;
+        public float heartyEatPerNutrition = 0.7f;
+        public float heartyEatMaxSeconds = 5f;
+    }
 
     public static final class Shrine {
         /** The shrine must be placed at or above this Y, under open sky. */
@@ -30,9 +43,9 @@ public final class ModConfig {
         public int radius = 400;
         /** Players must be at least this many blocks below the shrine (and out of the sky). */
         public int depthBelow = 20;
-        public int intervalMinutes = 10;
-        public int glowstoneIntervalMinutes = 5;
-        public int redstoneIntervalMinutes = 15;
+        public int intervalMinutes = 5;
+        public int glowstoneIntervalMinutes = 3;
+        public int redstoneIntervalMinutes = 8;
         /** Most boon levels one player can hold. */
         public int boonCap = 16;
         public int pillarMinDistance = 8;
@@ -158,12 +171,25 @@ public final class ModConfig {
         if (Files.exists(p)) {
             try (Reader r = Files.newBufferedReader(p)) {
                 ModConfig loaded = GSON.fromJson(r, ModConfig.class);
-                if (loaded != null) instance = loaded;
+                if (loaded != null) instance = migrate(loaded, com.google.gson.JsonParser.parseString(Files.readString(p)).getAsJsonObject().has("configVersion"));
             } catch (Exception e) {
                 Minceraft.LOG.error("Could not read {}, using defaults", p, e);
             }
         }
         save();
+    }
+
+    /** Older files: defaults that changed since are moved to the new ones, unless someone had changed them. */
+    public static ModConfig migrate(ModConfig c, boolean versioned) {
+        if (!versioned) c.configVersion = 1;
+        if (c.configVersion < 2) {
+            Shrine s = c.shrine;
+            if (s.intervalMinutes == 10 && s.glowstoneIntervalMinutes == 5 && s.redstoneIntervalMinutes == 15) {
+                s.intervalMinutes = 5; s.glowstoneIntervalMinutes = 3; s.redstoneIntervalMinutes = 8;
+            }
+        }
+        c.configVersion = VERSION;
+        return c;
     }
 
     public static void save() {

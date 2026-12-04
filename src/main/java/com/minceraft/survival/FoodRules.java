@@ -14,7 +14,7 @@ import net.minecraft.world.item.component.Consumable;
 
 /**
  * No hunger: the food bar is pinned and hidden, and food heals directly.
- * Hearty food (nutrition 5+) heals instantly and takes 1-4 s to eat.
+ * Hearty food (nutrition 5+) heals instantly (0.8 half-hearts per nutrition) and takes 1.5-5 s to eat.
  * Light food takes 0.5-2 s and gives Regeneration II.
  */
 public final class FoodRules {
@@ -35,16 +35,21 @@ public final class FoodRules {
         Consumable c = stack.get(DataComponents.CONSUMABLE);
         if (food == null || c == null || c.animation() != ItemUseAnimation.EAT) return -1;
         float seconds = isHearty(food)
-                ? Math.clamp(1.0f + (food.nutrition() - 5) * 0.6f, 1.0f, 4.0f)
+                ? heartySeconds(food.nutrition())
                 : Math.clamp(0.5f + food.nutrition() * 0.3f, 0.5f, 2.0f);
         return Math.round(seconds * 20);
+    }
+
+    private static float heartySeconds(int nutrition) {
+        var f = com.minceraft.config.ModConfig.get().food;
+        return Math.clamp(f.heartyEatSeconds + (nutrition - 5) * f.heartyEatPerNutrition, f.heartyEatSeconds, Math.max(f.heartyEatSeconds, f.heartyEatMaxSeconds));
     }
 
     public static void onEat(ServerPlayer player, ItemStack stack, FoodProperties food) {
         if (harmful(stack) || food.nutrition() <= 0) return;
         float mult = (player.hasEffect(com.minceraft.mobs.EnhancedMobs.MALNOURISHED) ? 0.5f : 1f) * com.minceraft.boon.Boons.foodMultiplier(player);
         if (isHearty(food)) {
-            player.heal(food.nutrition() * mult);
+            player.heal(food.nutrition() * com.minceraft.config.ModConfig.get().food.heartyHealPerNutrition * mult);
             ((ServerLevel) player.level()).sendParticles(ParticleTypes.HEART, player.getX(), player.getY() + 1.6, player.getZ(), 2, 0.3, 0.2, 0.3, 0);
         } else {
             player.addEffect(new MobEffectInstance(MobEffects.REGENERATION, (int) ((food.nutrition() * 25 + 5) * mult), 1));

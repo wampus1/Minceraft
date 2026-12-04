@@ -441,8 +441,8 @@ public class MinceraftGameTests {
             p.setHealth(6f);
             var steak = new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.COOKED_BEEF);
             com.minceraft.survival.FoodRules.onEat(p, steak, steak.get(net.minecraft.core.component.DataComponents.FOOD));
-            check(h, p.getHealth() == 14f, "steak healed to " + p.getHealth());
-            check(h, com.minceraft.survival.FoodRules.eatTicks(steak) == 56, "steak eat ticks " + com.minceraft.survival.FoodRules.eatTicks(steak));
+            check(h, Math.abs(p.getHealth() - 12.4f) < 0.01f, "steak healed to " + p.getHealth());
+            check(h, com.minceraft.survival.FoodRules.eatTicks(steak) == 72, "steak eat ticks " + com.minceraft.survival.FoodRules.eatTicks(steak));
             var berries = new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.SWEET_BERRIES);
             com.minceraft.survival.FoodRules.onEat(p, berries, berries.get(net.minecraft.core.component.DataComponents.FOOD));
             var regen = p.getEffect(net.minecraft.world.effect.MobEffects.REGENERATION);
@@ -516,6 +516,19 @@ public class MinceraftGameTests {
         check(h, back && box.getItem(com.minceraft.meal.CookingMenu.SEASON[1]).isEmpty(), "inputs not handed back on close");
         p.closeContainer();
         cleanup(h);
+        h.succeed();
+    }
+
+    @GameTest
+    public void oldConfigsMoveToNewShrineTimings(GameTestHelper h) {
+        var old = new com.minceraft.config.ModConfig();
+        old.shrine.intervalMinutes = 10; old.shrine.glowstoneIntervalMinutes = 5; old.shrine.redstoneIntervalMinutes = 15;
+        com.minceraft.config.ModConfig.migrate(old, false);
+        check(h, old.shrine.intervalMinutes == 5 && old.shrine.glowstoneIntervalMinutes == 3 && old.shrine.redstoneIntervalMinutes == 8, "old defaults kept");
+        var custom = new com.minceraft.config.ModConfig();
+        custom.shrine.intervalMinutes = 12;
+        com.minceraft.config.ModConfig.migrate(custom, false);
+        check(h, custom.shrine.intervalMinutes == 12, "a changed interval was overwritten");
         h.succeed();
     }
 
@@ -849,11 +862,11 @@ public class MinceraftGameTests {
         check(h, s.canPlaceItem(0, shard) && s.canPlaceItem(15, shard), "shard slots refuse shards");
         check(h, !s.canPlaceItem(com.minceraft.shrine.ShrineBlockEntity.MODIFIER_SLOT, shard), "catalyst slot accepts shards");
         check(h, !s.canPlaceItem(0, new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.DIAMOND)), "shard slot accepts diamond");
-        check(h, s.intervalTicks() == 10 * 1200, "default interval " + s.intervalTicks());
+        check(h, s.intervalTicks() == 5 * 1200, "default interval " + s.intervalTicks());
         s.setItem(com.minceraft.shrine.ShrineBlockEntity.MODIFIER_SLOT, new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.GLOWSTONE_DUST));
-        check(h, s.intervalTicks() == 5 * 1200, "glowstone interval " + s.intervalTicks());
+        check(h, s.intervalTicks() == 3 * 1200, "glowstone interval " + s.intervalTicks());
         s.setItem(com.minceraft.shrine.ShrineBlockEntity.MODIFIER_SLOT, new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.REDSTONE));
-        check(h, s.intervalTicks() == 15 * 1200, "redstone interval " + s.intervalTicks());
+        check(h, s.intervalTicks() == 8 * 1200, "redstone interval " + s.intervalTicks());
         s.setItem(0, shard.copy());
         s.setItem(9, shard.copy());
         check(h, s.shards() == 2, "shards " + s.shards());
