@@ -638,4 +638,121 @@ public class MinceraftGameTests {
         level.setBlockAndUpdate(camp, net.minecraft.world.level.block.Blocks.AIR.defaultBlockState());
         h.succeed();
     }
+
+    // ---- Delver's Shrine and boons ----
+
+    private static com.minceraft.shrine.ShrineBlockEntity shrine(GameTestHelper h, BlockPos rel) {
+        BlockPos pos = h.absolutePos(rel);
+        h.getLevel().setBlockAndUpdate(pos, com.minceraft.registry.ModBlocks.SHRINE.defaultBlockState());
+        return (com.minceraft.shrine.ShrineBlockEntity) h.getLevel().getBlockEntity(pos);
+    }
+
+    @GameTest
+    public void shrineAcceptsOnlyShardsAndModifiers(GameTestHelper h) {
+        var s = shrine(h, new BlockPos(1, 1, 1));
+        var shard = new net.minecraft.world.item.ItemStack(com.minceraft.registry.ModItems.DEEP_SHARD);
+        check(h, s.canPlaceItem(0, shard) && s.canPlaceItem(16, shard), "shard slots refuse shards");
+        check(h, !s.canPlaceItem(8, shard) && !s.canPlaceItem(17, shard), "non-shard slots accept shards");
+        check(h, !s.canPlaceItem(0, new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.DIAMOND)), "shard slot accepts diamond");
+        check(h, s.intervalTicks() == 10 * 1200, "default interval " + s.intervalTicks());
+        s.setItem(com.minceraft.shrine.ShrineBlockEntity.MODIFIER_SLOT, new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.GLOWSTONE_DUST));
+        check(h, s.intervalTicks() == 5 * 1200, "glowstone interval " + s.intervalTicks());
+        s.setItem(com.minceraft.shrine.ShrineBlockEntity.MODIFIER_SLOT, new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.REDSTONE));
+        check(h, s.intervalTicks() == 15 * 1200, "redstone interval " + s.intervalTicks());
+        s.setItem(0, shard.copy());
+        s.setItem(9, shard.copy());
+        s.setItem(8, shard.copy()); // display slot: ignored
+        check(h, s.shards() == 2, "shards " + s.shards());
+        h.getLevel().setBlockAndUpdate(s.getBlockPos(), net.minecraft.world.level.block.Blocks.AIR.defaultBlockState());
+        h.succeed();
+    }
+
+    @GameTest(maxTicks = 100)
+    public void boonPickRaisesPillarAndLevelsUp(GameTestHelper h) {
+        var s = shrine(h, new BlockPos(0, 1, 0));
+        ServerPlayer p = player(h, "delver");
+        var st = com.minceraft.boon.Boons.state(p);
+        com.minceraft.boon.Boons.grantPick(p, s);
+        check(h, st.queued == 1 && st.options.size() == 3, "queued " + st.queued + " options " + st.options);
+        check(h, st.shrine.equals(s.key()), "not bound");
+        check(h, com.minceraft.boon.BoonPillar.has(p.getUUID()), "no pillar");
+        var b = com.minceraft.boon.Boon.byId(st.options.get(0));
+        com.minceraft.boon.BoonPillar.remove(p.getUUID());
+        com.minceraft.boon.Boons.take(p, b);
+        com.minceraft.boon.Boons.take(p, b);
+        com.minceraft.boon.Boons.take(p, b);
+        com.minceraft.boon.Boons.take(p, b);
+        check(h, st.level(b) == 3, "level " + st.level(b));
+        check(h, st.queued == 0 && st.options.isEmpty(), "pick not consumed");
+        com.minceraft.boon.Boons.clearPlayer(p, st);
+        h.getLevel().setBlockAndUpdate(s.getBlockPos(), net.minecraft.world.level.block.Blocks.AIR.defaultBlockState());
+        cleanup(h);
+        h.succeed();
+    }
+
+    @GameTest
+    public void boonEffectsApplyOnlyWhileActive(GameTestHelper h) {
+        var s = shrine(h, new BlockPos(0, 1, 0));
+        ServerPlayer p = player(h, "booned");
+        for (int i = 0; i < 3; i++) {
+            com.minceraft.boon.Boons.give(p, com.minceraft.boon.Boon.STEADY_HANDS, s);
+            com.minceraft.boon.Boons.give(p, com.minceraft.boon.Boon.BULWARK, s);
+        }
+        com.minceraft.boon.Boons.give(p, com.minceraft.boon.Boon.IRON_STOMACH, s);
+        com.minceraft.boon.Boons.setActiveForTest(p, true);
+        check(h, Math.abs(com.minceraft.boon.Boons.disturbanceMultiplier(p) - 0.65) < 1e-6, "steady hands " + com.minceraft.boon.Boons.disturbanceMultiplier(p));
+        check(h, Math.abs(com.minceraft.boon.Boons.foodMultiplier(p) - 1.15f) < 1e-5, "iron stomach");
+        double armor = p.getAttributeValue(net.minecraft.world.entity.ai.attributes.Attributes.ARMOR);
+        check(h, armor >= 3, "bulwark armor " + armor);
+        com.minceraft.boon.Boons.setActiveForTest(p, false);
+        check(h, com.minceraft.boon.Boons.disturbanceMultiplier(p) == 1.0, "suspended boon still works");
+        check(h, p.getAttributeValue(net.minecraft.world.entity.ai.attributes.Attributes.ARMOR) == armor - 3, "armor not removed");
+        com.minceraft.boon.Boons.clearPlayer(p, com.minceraft.boon.Boons.state(p));
+        h.getLevel().setBlockAndUpdate(s.getBlockPos(), net.minecraft.world.level.block.Blocks.AIR.defaultBlockState());
+        cleanup(h);
+        h.succeed();
+    }
+
+    @GameTest
+    public void greedMultipliesWaveShards(GameTestHelper h) {
+        var s = shrine(h, new BlockPos(0, 1, 0));
+        ServerPlayer p = player(h, "greedy");
+        com.minceraft.boon.Boons.give(p, com.minceraft.boon.Boon.GREED, s);
+        com.minceraft.boon.Boons.give(p, com.minceraft.boon.Boon.GREED, s);
+        com.minceraft.boon.Boons.setActiveForTest(p, true);
+        check(h, com.minceraft.boon.Boons.waveShards(p, 3) == 6, "greed II on 3 shards");
+        check(h, Math.abs(com.minceraft.boon.Boons.disturbanceMultiplier(p) - 1.25) < 1e-6, "greed disturbance");
+        com.minceraft.boon.Boons.clearPlayer(p, com.minceraft.boon.Boons.state(p));
+        h.getLevel().setBlockAndUpdate(s.getBlockPos(), net.minecraft.world.level.block.Blocks.AIR.defaultBlockState());
+        cleanup(h);
+        h.succeed();
+    }
+
+    @GameTest
+    public void secondWindSavesOnce(GameTestHelper h) {
+        var s = shrine(h, new BlockPos(0, 1, 0));
+        ServerPlayer p = player(h, "lucky");
+        for (int i = 0; i < 3; i++) com.minceraft.boon.Boons.give(p, com.minceraft.boon.Boon.SECOND_WIND, s);
+        com.minceraft.boon.Boons.setActiveForTest(p, true);
+        p.hurtServer(h.getLevel(), h.getLevel().damageSources().generic(), 1000f);
+        check(h, p.isAlive() && p.getHealth() == 8f, "second wind did not save: " + p.getHealth());
+        check(h, com.minceraft.boon.Boons.state(p).secondWindUsed, "not marked used");
+        com.minceraft.boon.Boons.clearPlayer(p, com.minceraft.boon.Boons.state(p));
+        h.getLevel().setBlockAndUpdate(s.getBlockPos(), net.minecraft.world.level.block.Blocks.AIR.defaultBlockState());
+        cleanup(h);
+        h.succeed();
+    }
+
+    @GameTest
+    public void brokenShrineClearsBoons(GameTestHelper h) {
+        var s = shrine(h, new BlockPos(0, 1, 0));
+        ServerPlayer p = player(h, "bound");
+        com.minceraft.boon.Boons.give(p, com.minceraft.boon.Boon.FLEET, s);
+        check(h, com.minceraft.boon.Boons.state(p).total() == 1, "boon not given");
+        h.getLevel().destroyBlock(s.getBlockPos(), false);
+        var st = com.minceraft.boon.Boons.state(p);
+        check(h, st.total() == 0 && st.shrine.isEmpty(), "boons not cleared: " + st.levels);
+        cleanup(h);
+        h.succeed();
+    }
 }

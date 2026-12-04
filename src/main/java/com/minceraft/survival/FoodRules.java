@@ -42,7 +42,7 @@ public final class FoodRules {
 
     public static void onEat(ServerPlayer player, ItemStack stack, FoodProperties food) {
         if (harmful(stack) || food.nutrition() <= 0) return;
-        float mult = player.hasEffect(com.minceraft.mobs.EnhancedMobs.MALNOURISHED) ? 0.5f : 1f;
+        float mult = (player.hasEffect(com.minceraft.mobs.EnhancedMobs.MALNOURISHED) ? 0.5f : 1f) * com.minceraft.boon.Boons.foodMultiplier(player);
         if (isHearty(food)) {
             player.heal(food.nutrition() * mult);
             ((ServerLevel) player.level()).sendParticles(ParticleTypes.HEART, player.getX(), player.getY() + 1.6, player.getZ(), 2, 0.3, 0.2, 0.3, 0);

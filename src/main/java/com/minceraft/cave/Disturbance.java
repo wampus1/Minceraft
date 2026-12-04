@@ -61,7 +61,7 @@ public final class Disturbance {
         int r = ModConfig.get().caving.shareRadius;
         for (ServerPlayer p : level.players()) {
             if (p.distanceToSqr(pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5) <= (double) r * r && isUnderground(p)) {
-                add(p, amount);
+                add(p, amount * com.minceraft.boon.Boons.disturbanceMultiplier(p));
             }
         }
     }

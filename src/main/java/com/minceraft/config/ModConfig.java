@@ -21,6 +21,27 @@ public final class ModConfig {
     public Statue statue = new Statue();
     public Ages ages = new Ages();
     public Caving caving = new Caving();
+    public Shrine shrine = new Shrine();
+
+    public static final class Shrine {
+        /** The shrine must be placed at or above this Y, under open sky. */
+        public int minY = 63;
+        /** Horizontal reach of the shrine's area. */
+        public int radius = 400;
+        /** Players must be at least this many blocks below the shrine (and out of the sky). */
+        public int depthBelow = 20;
+        public int intervalMinutes = 10;
+        public int glowstoneIntervalMinutes = 5;
+        public int redstoneIntervalMinutes = 15;
+        /** Most boon levels one player can hold. */
+        public int boonCap = 16;
+        public int pillarMinDistance = 8;
+        public int pillarMaxDistance = 20;
+        /** Walking this far from a pending pillar makes it rise again near you. */
+        public int pillarFollowDistance = 48;
+        /** The owner sees the pillar glow through walls within this range. */
+        public int pillarGlowRange = 32;
+    }
 
     public static final class Caving {
         /** Below this Y, with no sky above, a player counts as underground. */

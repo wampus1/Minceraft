@@ -34,7 +34,7 @@ public final class Collapse {
     private static final List<FallingBlockEntity> SHATTER = new ArrayList<>();
     private static int nextId = 0x4D430000;
 
-    private record Crack(ServerLevel level, BlockPos pos, BlockState state, long start, int id) {}
+    private record Crack(ServerLevel level, BlockPos pos, BlockState state, long start, int id, int duration) {}
 
     private Collapse() {}
 
@@ -85,7 +85,7 @@ public final class Collapse {
             int z = p.getBlockZ() + r.nextInt(radius * 2 + 1) - radius;
             BlockPos ceiling = findCeiling(level, new BlockPos(x, p.getBlockY(), z));
             if (ceiling != null && canFall(level, ceiling)) {
-                CRACKS.add(new Crack(level, ceiling, level.getBlockState(ceiling), level.getGameTime(), nextId++));
+                CRACKS.add(new Crack(level, ceiling, level.getBlockState(ceiling), level.getGameTime(), nextId++, CRACK_TICKS + com.minceraft.boon.Boons.crackBonusTicks(p)));
                 return;
             }
         }
@@ -115,8 +115,8 @@ public final class Collapse {
                     it.remove();
                     continue;
                 }
-                if (age < CRACK_TICKS) {
-                    c.level.destroyBlockProgress(c.id, c.pos, (int) (age * 10 / CRACK_TICKS));
+                if (age < c.duration) {
+                    c.level.destroyBlockProgress(c.id, c.pos, (int) (age * 10 / c.duration));
                     if (age % 5 == 0) {
                         c.level.sendParticles(new BlockParticleOption(ParticleTypes.FALLING_DUST, c.state),
                                 c.pos.getX() + 0.5, c.pos.getY() - 0.05, c.pos.getZ() + 0.5, 3, 0.3, 0, 0.3, 0);

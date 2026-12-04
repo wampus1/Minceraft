@@ -114,7 +114,40 @@ public final class ModCommands {
                             c.getSource().sendSuccess(() -> Msg.tr("disturbance.show", target.getDisplayName(),
                                     String.format("%.1f", com.minceraft.cave.Disturbance.get(target))), true);
                             return 1;
-                        })))));
+                        }))))
+                .then(literal("boons").then(argument("player", EntityArgument.player())
+                        .executes(c -> showBoons(c.getSource(), EntityArgument.getPlayer(c, "player")))
+                        .then(literal("clear").executes(c -> {
+                            ServerPlayer target = EntityArgument.getPlayer(c, "player");
+                            com.minceraft.boon.Boons.clearPlayer(target, com.minceraft.boon.Boons.state(target));
+                            return showBoons(c.getSource(), target);
+                        }))
+                        .then(literal("give").then(argument("boon", com.mojang.brigadier.arguments.StringArgumentType.word())
+                                .suggests((c, b) -> net.minecraft.commands.SharedSuggestionProvider.suggest(
+                                        java.util.Arrays.stream(com.minceraft.boon.Boon.values()).map(com.minceraft.boon.Boon::id), b))
+                                .executes(c -> {
+                                    ServerPlayer target = EntityArgument.getPlayer(c, "player");
+                                    com.minceraft.boon.Boon boon = com.minceraft.boon.Boon.byId(com.mojang.brigadier.arguments.StringArgumentType.getString(c, "boon"));
+                                    if (boon == null) { c.getSource().sendFailure(Msg.tr("boon.unknown")); return 0; }
+                                    com.minceraft.shrine.ShrineBlockEntity nearest = null;
+                                    for (var s : com.minceraft.shrine.ShrineBlockEntity.loaded()) {
+                                        if (s.getLevel() == target.level() && (nearest == null || s.distSqr(target) < nearest.distSqr(target))) nearest = s;
+                                    }
+                                    if (!com.minceraft.boon.Boons.give(target, boon, nearest)) { c.getSource().sendFailure(Msg.tr("boon.no_shrine")); return 0; }
+                                    return showBoons(c.getSource(), target);
+                                }))))));
+    }
+
+    private static int showBoons(CommandSourceStack src, ServerPlayer target) {
+        com.minceraft.boon.BoonState st = com.minceraft.boon.Boons.state(target);
+        net.minecraft.network.chat.MutableComponent list = net.minecraft.network.chat.Component.empty();
+        for (com.minceraft.boon.Boon b : com.minceraft.boon.Boon.values()) {
+            int lvl = st.level(b);
+            if (lvl > 0) list.append(net.minecraft.network.chat.Component.translatable("boon.minceraft." + b.id())).append(" " + com.minceraft.boon.Boon.roman(lvl) + "  ");
+        }
+        src.sendSuccess(() -> Msg.tr("boon.show", target.getDisplayName(), st.total(), st.queued,
+                com.minceraft.boon.Boons.isActive(target) ? "active" : "suspended").append("\n").append(list), false);
+        return 1;
     }
 
     private static int challenge(CommandSourceStack src, ServerPlayer target, int hearts, boolean items) throws com.mojang.brigadier.exceptions.CommandSyntaxException {

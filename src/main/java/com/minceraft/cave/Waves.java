@@ -92,8 +92,10 @@ public final class Waves {
         int size = waveSize(stage, group.size());
         List<BlockPos> spots = pickSpots(level, trigger.blockPosition(), size, level.getRandom());
         int spread = Math.max(1, c.waveSpreadSeconds * 20 - WARN_TICKS);
+        int heard = 0; // Keen Ears: the first mobs are heard digging earlier
+        for (ServerPlayer p : group) heard = Math.max(heard, com.minceraft.boon.Boons.waveWarningTicks(p));
         for (int i = 0; i < spots.size(); i++) {
-            long at = now + WARN_TICKS + (long) spread * i / Math.max(1, spots.size());
+            long at = now + WARN_TICKS + heard + (long) spread * i / Math.max(1, spots.size());
             wave.pending.add(new Pending(spots.get(i), at, pickType(level.getRandom(), stage, trigger.getY())));
         }
         ACTIVE.add(wave);
@@ -218,7 +220,7 @@ public final class Waves {
         for (UUID id : w.participants) {
             ServerPlayer p = w.level.getServer().getPlayerList().getPlayer(id);
             if (p == null) continue;
-            Msg.give(p, new ItemStack(ModItems.DEEP_SHARD, w.stage));
+            Msg.give(p, new ItemStack(ModItems.DEEP_SHARD, com.minceraft.boon.Boons.waveShards(p, w.stage)));
             Msg.good(p, "cave.wave_cleared", w.stage);
             w.level.playSound(null, p.blockPosition(), SoundEvents.AMETHYST_BLOCK_RESONATE, SoundSource.PLAYERS, 1f, 1.2f);
         }

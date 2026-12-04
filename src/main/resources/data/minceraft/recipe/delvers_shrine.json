@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "S": "minceraft:deep_shard",
+    "P": "minecraft:polished_deepslate",
+    "L": "minecraft:lantern"
+  },
+  "pattern": [
+    "SPS",
+    "PLP",
+    "SPS"
+  ],
+  "result": {
+    "count": 1,
+    "id": "minceraft:delvers_shrine"
+  }
+}

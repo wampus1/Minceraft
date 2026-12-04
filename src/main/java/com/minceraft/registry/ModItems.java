@@ -46,6 +46,8 @@ public final class ModItems {
     public static final Item CLOUD_BOOTS = register("cloud_boots", Item::new, new Item.Properties()
             .humanoidArmor(com.minceraft.cloud.CloudArmor.MATERIAL, net.minecraft.world.item.equipment.ArmorType.BOOTS).rarity(Rarity.RARE));
 
+    public static final Item DELVERS_SHRINE = registerBlock(ModBlocks.SHRINE, new Item.Properties().rarity(Rarity.RARE));
+
     private ModItems() {}
 
     private static ResourceKey<Item> key(String name) {
@@ -75,7 +77,7 @@ public final class ModItems {
             out.accept(PLATTER);
             out.accept(DEEP_SHARD);
         });
-        CreativeModeTabEvents.modifyOutputEvent(CreativeModeTabs.FUNCTIONAL_BLOCKS).register(out -> out.accept(COOKING_POT));
+        CreativeModeTabEvents.modifyOutputEvent(CreativeModeTabs.FUNCTIONAL_BLOCKS).register(out -> { out.accept(COOKING_POT); out.accept(DELVERS_SHRINE); });
         CreativeModeTabEvents.modifyOutputEvent(CreativeModeTabs.BUILDING_BLOCKS).register(out -> out.accept(CLOUD_BLOCK));
         CreativeModeTabEvents.modifyOutputEvent(CreativeModeTabs.COMBAT).register(out -> out.accept(CLOUD_BOOTS));
     }

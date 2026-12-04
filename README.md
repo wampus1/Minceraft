@@ -62,13 +62,19 @@ Costs and payouts can be edited in `config/minceraft.json`.
 - **Waves:** monsters dig up out of the floor 12–40 blocks away over about 15 seconds. Cracking ground and a dig sound warn you first. They always know where the nearest underground player is. A wave is 10 + 4 per stage, +6 per extra player. Clear it to earn 1/2/3 **Deep Shards**; survivors burrow away after 5 minutes.
 - **Cave-ins** at 180: natural ceiling blocks crack, then fall and mostly shatter (2–4 damage). They get faster the longer you stay. Your builds are safe: player-placed blocks and anything within 3 blocks of them never fall, and neither does the roof of a 1-wide tunnel you're standing in.
 - The camera shakes during waves and cave-ins. Turn it off with `cameraShake` in `config/minceraft-client.json`.
-- `/minceraft disturbance <player> [value]` shows or sets disturbance (ops).
 
 ### Caving: deeper monsters
 - Below Y 0, monsters get up to +25% health, +15% damage and +10% speed (full at Y −64).
 - Some become **enhanced**: slightly bigger, with a faint purple aura. The chance is up to 5% from depth plus up to 5% from disturbance, −1% per light source within 12 blocks, capped at 10%. Spawner mobs never are.
 - Enhanced mobs get 1–3 of: **Dash, Leaper, Ride, Poison, Buddies, Recruiter, Prepared, Effective, Climber, Explody, Shell, Regenerative, Lightsnuffer, Splitter**. Each has its own warning sign (wind-up whoosh, cloud puffs, dripping slime, recruit beam, scraping, hissing, arrows pinging off, green sparkles, an inhale and smoke, pink wobble).
 - If players dealt at least half the damage, an enhanced mob drops one reward roll per ability (XP bottles, bread, steak, copper, iron, gold, golden apple, diamonds, or a low-level book once the Enchanting Age arrives), and has a 10% chance of a Deep Shard.
+
+### Caving: the Delver's Shrine
+- Craft a **Delver's Shrine** (4 Deep Shards around a lantern, with 4 polished deepslate) and place it under open sky at Y 63 or higher.
+- Fill its 16 slots with Deep Shards. While a player is in its area (within 400 blocks, 20+ blocks below it, with no sky), it burns one shard every 10 minutes (5 with glowstone in its modifier slot, 15 with redstone) and gives each of them a **boon**.
+- A **boon pillar** rises out of the floor 8-20 blocks from you, in a dark spot you can walk to, and chimes so you can find it. It glows through walls for you within 32 blocks. Look at an orb to read it and right-click to take it. Only you can take your pillar; extra picks wait their turn; if you walk 48 blocks away it rises again near you with the same choices.
+- Boons: **Steady Hands** (less disturbance), **Greed** (more wave shards, more disturbance), **Lantern-bearer** (you glow), **Second Wind** (survive one lethal hit), **Prospector** (exposed ore is outlined), **Bulwark** (armor, knockback resistance), **Stoneskin** (absorption that refills), **Keen Ears** (waves come later, enhanced mobs glow), **Tough Hide** (less damage from enhanced mobs), **Fleet** (faster underground), **Sure Grip** (faster mining), **Iron Stomach** (food heals more), **Seasoned** (more XP from cave monsters), **Deep Lungs** (more air), **Bracing** (less cave-in damage, slower cracks). Taking one again upgrades it, up to III. At most 16 levels in total.
+- You're bound to the first shrine that gives you a boon. Boons only work in its area; leave and they go quiet until you come back. They're lost when you die, or when your shrine is broken or runs dry (empty when its next boon is due).
 
 ### Survival
 - **Gear doesn't wear out from use.** Each death costs every damageable item one durability point instead. Wood has 1 point; stone, copper and gold 2; iron 3; diamond 4; netherite 5. Dying again within 20 minutes costs nothing.
@@ -104,6 +110,8 @@ Costs and payouts can be edited in `config/minceraft.json`.
 | `/minceraft age` | ops | Show the current age |
 | `/minceraft age set <age>` | ops | Jump to an age (clears progress, no payout) |
 | `/minceraft age advance` | ops | Finish the current age now, with payouts |
+| `/minceraft disturbance <player> [value]` | ops | Show or set disturbance |
+| `/minceraft boons <player> [clear\|give <boon>]` | ops | Show, clear or give boons |
 | `/minceraft reload` | ops | Reload the config |
 
 ## Building

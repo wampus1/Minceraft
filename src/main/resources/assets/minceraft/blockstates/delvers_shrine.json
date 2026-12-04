@@ -1,0 +1,10 @@
+{
+  "variants": {
+    "lit=false": {
+      "model": "minceraft:block/delvers_shrine"
+    },
+    "lit=true": {
+      "model": "minceraft:block/delvers_shrine_lit"
+    }
+  }
+}

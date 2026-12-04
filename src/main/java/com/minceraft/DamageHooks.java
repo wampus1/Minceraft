@@ -13,6 +13,14 @@ public final class DamageHooks {
         if (damage <= 0) return damage;
         // Villagers are tougher against monsters (30% less damage).
         if (target instanceof AbstractVillager && source.getEntity() instanceof Enemy) damage *= 0.7f;
+        if (target instanceof net.minecraft.server.level.ServerPlayer p) {
+            // Tough Hide: less damage from enhanced mobs.
+            if (source.getEntity() instanceof net.minecraft.world.entity.Mob m && m.hasAttached(com.minceraft.mobs.EnhancedData.TYPE)) {
+                damage *= com.minceraft.boon.Boons.enhancedDamageMultiplier(p);
+            }
+            // Bracing: less damage from cave-in blocks.
+            if (source.is(net.minecraft.world.damagesource.DamageTypes.FALLING_BLOCK)) damage *= com.minceraft.boon.Boons.collapseDamageMultiplier(p);
+        }
         return damage;
     }
 }

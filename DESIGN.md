@@ -52,7 +52,7 @@ Server-wide progression: Iron → Diamond → Redstone → Dimensional → Encha
 - **Warden**: 16 melee, 500 HP (+40%/extra player), boss bar, one per ancient city; telegraphed sonic boom, seismic slam rings, sculk eruptions, darkness pulses; aggro follows loudest vibration; immune to dripstone/anvils/suffocation/fall/lava; burrows to unreachable targets. Drops Warden Catalyst.
 - **Boss vault** (new trial-chamber room, opened by a Boss Key): bullet-hell Wither, 600 HP (+300/extra player), spiral/fan/ring/homing skull patterns, shield phase at 50%, arena hazards at 20%. Drops the Boss Core.
 
-## 6. Caving ⏳
+## 6. Caving (worldgen ⏳)
 ### Ore
 Ore placed after carving: 60% of ore not touching air/water/lava is removed; an extra pass adds ~2× ore veins on cave surfaces.
 
@@ -76,10 +76,13 @@ Lava tubes, sinkholes/cenotes, honeycomb pockets, column forests, natural bridge
 - Lightsnuffer: torches become burnt-out (unlit redstone) torches, campfires/candles go out, jack o'lanterns go dark; all relight after 12 s. Breaking a snuffed torch just relights it.
 - Rewards only if players did ≥50% of the damage; one weighted roll per ability (XP bottles, bread, steak, copper, iron, gold, golden apple, 1–3 diamonds, low-level book from Enchanting age) + 10% Deep Shard.
 
-### Delver's Shrine and boons
+### Delver's Shrine and boons ✅
+- Recipe: 4 Deep Shards, 4 polished deepslate, 1 lantern. Overworld only. Its chunk stays loaded while it's working.
+- A player is bound to the first shrine that gives them a boon; unbound players are served by the nearest fuelled shrine around them.
 - Beacon-like: needs clear sky and Y ≥ 63. 16 shard slots; glowstone → 5 min interval, redstone → 15 min, default 10.
 - Affects players ≥20 below it, no sky, within 400 blocks. Ticks only while someone eligible is in range; 1 shard per tick, every eligible player gets a pick.
 - **Boon pillar**: rises 8–20 blocks away on reachable floor (prefers dark), directional chime, glows. Three orbs; look to read, right-click to take. Owner-only; one pending pillar per player (extra picks queue); re-rises with the same options if you walk 48+ away.
+- Boons (I/II/III): Steady Hands, Greed, Lantern-bearer, Second Wind, Prospector, Bulwark, Stoneskin, Keen Ears, Tough Hide, Fleet, Sure Grip, Iron Stomach, Seasoned, Deep Lungs, Bracing (numbers as in the chat spec). Prospector outlines and Keen Ears glows are only visible to their owner.
 - Boons cap 16; duplicates upgrade I→III. Leaving the area suspends them; returning restores them. Cleared on death or when the shrine runs dry.
 
 ## 7. Survival changes ✅

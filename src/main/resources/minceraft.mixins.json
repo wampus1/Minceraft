@@ -3,11 +3,28 @@
   "package": "com.minceraft.mixin",
   "compatibilityLevel": "JAVA_25",
   "mixins": [
-    "AnvilMenuAccessor", "AnvilMenuMixin", "BlockItemMixin", "ServerExplosionMixin", "FireworkRocketItemMixin", "FoodDataMixin", "FoodPropertiesMixin", "ItemStackMixin", "ItemUseDurationMixin", "MaceItemMixin",
+    "AnvilMenuAccessor",
+    "AnvilMenuMixin",
+    "BlockItemMixin",
     "CraftingMenuMixin",
+    "EntityFlagsAccessor",
     "EntityPortalMixin",
-    "IronGolemMixin", "ItemCombinerMenuAccessor", "LivingEntityClimbMixin", "LivingEntityDamageMixin", "MobMixin", "MerchantOfferMixin", "ServerPlayerMerchantMixin",
-    "SmithingMenuMixin", "VillagerMixin"
+    "FireworkRocketItemMixin",
+    "FoodDataMixin",
+    "FoodPropertiesMixin",
+    "IronGolemMixin",
+    "ItemCombinerMenuAccessor",
+    "ItemStackMixin",
+    "ItemUseDurationMixin",
+    "LivingEntityClimbMixin",
+    "LivingEntityDamageMixin",
+    "MaceItemMixin",
+    "MerchantOfferMixin",
+    "MobMixin",
+    "ServerExplosionMixin",
+    "ServerPlayerMerchantMixin",
+    "SmithingMenuMixin",
+    "VillagerMixin"
   ],
   "injectors": {
     "defaultRequire": 1

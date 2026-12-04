@@ -16,7 +16,8 @@ public final class PlayerRecord {
             Codec.BOOL.optionalFieldOf("counted_today", false).forGetter(r -> r.countedToday),
             Codec.LONG.optionalFieldOf("last_wear_death", 0L).forGetter(r -> r.lastWearDeath),
             Codec.DOUBLE.optionalFieldOf("disturbance", 0.0).forGetter(r -> r.disturbance),
-            Codec.INT.optionalFieldOf("waves_fired", 0).forGetter(r -> r.wavesFired)
+            Codec.INT.optionalFieldOf("waves_fired", 0).forGetter(r -> r.wavesFired),
+            com.minceraft.boon.BoonState.CODEC.optionalFieldOf("boons").forGetter(r -> r.boons.isEmpty() ? java.util.Optional.empty() : java.util.Optional.of(r.boons))
     ).apply(i, PlayerRecord::new));
 
     public String name;
@@ -33,8 +34,10 @@ public final class PlayerRecord {
     public double disturbance;
     /** Bit i set = wave i already came this trip. */
     public int wavesFired;
+    /** Shrine boons. */
+    public com.minceraft.boon.BoonState boons;
 
-    public PlayerRecord(String name, int maxHearts, int giftSerial, int activeDaysSinceGift, String lastPlayDate, int playTicksToday, boolean countedToday, long lastWearDeath, double disturbance, int wavesFired) {
+    public PlayerRecord(String name, int maxHearts, int giftSerial, int activeDaysSinceGift, String lastPlayDate, int playTicksToday, boolean countedToday, long lastWearDeath, double disturbance, int wavesFired, java.util.Optional<com.minceraft.boon.BoonState> boons) {
         this.name = name;
         this.maxHearts = maxHearts;
         this.giftSerial = giftSerial;
@@ -45,10 +48,11 @@ public final class PlayerRecord {
         this.lastWearDeath = lastWearDeath;
         this.disturbance = disturbance;
         this.wavesFired = wavesFired;
+        this.boons = boons.orElseGet(com.minceraft.boon.BoonState::new);
     }
 
     public static PlayerRecord fresh(String name) {
-        return new PlayerRecord(name, ModConfig.get().hearts.startHearts, 0, -1, "", 0, false, 0L, 0.0, 0);
+        return new PlayerRecord(name, ModConfig.get().hearts.startHearts, 0, -1, "", 0, false, 0L, 0.0, 0, java.util.Optional.empty());
     }
 
     public boolean giftReady() {
