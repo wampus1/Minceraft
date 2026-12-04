@@ -277,7 +277,7 @@ public class MinceraftGameTests {
                 "net.minecraft.world.item.trading.MerchantOffer", "net.minecraft.world.entity.LivingEntity",
                 "net.minecraft.world.item.ItemStack", "net.minecraft.world.food.FoodData", "net.minecraft.world.food.FoodProperties",
                 "net.minecraft.world.item.MaceItem", "net.minecraft.world.item.FireworkRocketItem", "net.minecraft.world.item.Item",
-                "net.minecraft.world.item.BlockItem", "net.minecraft.world.level.ServerExplosion")) {
+                "net.minecraft.world.item.BlockItem", "net.minecraft.world.level.ServerExplosion", "net.minecraft.world.entity.Mob")) {
             try { Class.forName(c, true, getClass().getClassLoader()); }
             catch (Throwable t) { h.fail("mixin target failed to load: " + c + ": " + t); return; }
         }
@@ -569,6 +569,73 @@ public class MinceraftGameTests {
             for (BlockPos b : picked) if (a != b) check(h, a.distSqr(b) >= 36, "spots too close");
         }
         for (int x = -30; x <= 30; x++) for (int z = -30; z <= 30; z++) level.setBlockAndUpdate(base.offset(x, -1, z), net.minecraft.world.level.block.Blocks.AIR.defaultBlockState());
+        h.succeed();
+    }
+
+    // ------------------------------------------------------------ enhanced mobs
+
+    @GameTest
+    public void enhanceChanceFollowsDepthDisturbanceAndLight(GameTestHelper h) {
+        check(h, com.minceraft.mobs.EnhancedMobs.enhanceChance(10, 0, 0) == 0, "chance above Y 0");
+        check(h, Math.abs(com.minceraft.mobs.EnhancedMobs.enhanceChance(-64, 0, 0) - 0.05) < 1e-9, "base at -64");
+        check(h, Math.abs(com.minceraft.mobs.EnhancedMobs.enhanceChance(-64, 180, 0) - 0.10) < 1e-9, "cap");
+        check(h, Math.abs(com.minceraft.mobs.EnhancedMobs.enhanceChance(-64, 180, 3) - 0.07) < 1e-9, "light reduction");
+        check(h, com.minceraft.mobs.EnhancedMobs.enhanceChance(-64, 1000, 0) <= 0.10, "over cap");
+        h.succeed();
+    }
+
+    @GameTest(maxTicks = 60)
+    public void enhancedMobAbilitiesWork(GameTestHelper h) {
+        var level = h.getLevel();
+        var zombie = h.spawn(net.minecraft.world.entity.EntityTypes.ZOMBIE, new BlockPos(3, 2, 3));
+        var data = com.minceraft.mobs.EnhancedMobs.enhance(level, zombie, 0, true,
+                List.of(com.minceraft.mobs.Ability.SHELL, com.minceraft.mobs.Ability.PREPARED));
+        check(h, zombie.getScale() > 1.1f, "not scaled: " + zombie.getScale());
+        check(h, !zombie.getItemBySlot(net.minecraft.world.entity.EquipmentSlot.CHEST).isEmpty(), "Prepared gave no armor");
+        var arrowType = level.registryAccess().lookupOrThrow(net.minecraft.core.registries.Registries.DAMAGE_TYPE)
+                .getOrThrow(net.minecraft.world.damagesource.DamageTypes.ARROW);
+        float hp = zombie.getHealth();
+        zombie.hurtServer(level, new net.minecraft.world.damagesource.DamageSource(arrowType), 5f);
+        check(h, zombie.getHealth() == hp, "Shell took arrow damage");
+        check(h, com.minceraft.mobs.EnhancedMobs.rollRewards(level, data).size() >= 2, "rewards per ability");
+        zombie.discard();
+        h.succeed();
+    }
+
+    @GameTest(maxTicks = 60)
+    public void splitterSplitsIntoSmallCopies(GameTestHelper h) {
+        var level = h.getLevel();
+        var zombie = h.spawn(net.minecraft.world.entity.EntityTypes.ZOMBIE, new BlockPos(4, 2, 4));
+        com.minceraft.mobs.EnhancedMobs.enhance(level, zombie, 0, true, List.of(com.minceraft.mobs.Ability.SPLITTER));
+        zombie.hurtServer(level, level.damageSources().generic(), 1000f);
+        var copies = level.getEntitiesOfClass(net.minecraft.world.entity.monster.zombie.Zombie.class,
+                new net.minecraft.world.phys.AABB(h.absolutePos(new BlockPos(4, 2, 4))).inflate(3),
+                z -> z.isAlive() && z.entityTags().contains(com.minceraft.mobs.EnhancedData.NO_ENHANCE));
+        check(h, copies.size() == 2, "copies " + copies.size());
+        for (var c : copies) {
+            check(h, Math.abs(c.getScale() - 0.6f) < 0.01f, "copy scale " + c.getScale());
+            check(h, com.minceraft.mobs.EnhancedMobs.data(c) == null, "copy is enhanced");
+            c.discard();
+        }
+        h.succeed();
+    }
+
+    @GameTest
+    public void lightsnufferRelightsTorches(GameTestHelper h) {
+        var level = h.getLevel();
+        BlockPos floor = h.absolutePos(new BlockPos(2, 1, 2));
+        level.setBlockAndUpdate(floor, net.minecraft.world.level.block.Blocks.TORCH.defaultBlockState());
+        BlockPos camp = floor.east(2);
+        level.setBlockAndUpdate(camp, net.minecraft.world.level.block.Blocks.CAMPFIRE.defaultBlockState());
+        int n = com.minceraft.mobs.Snuffer.snuff(level, floor, 4, 100);
+        check(h, n == 2, "snuffed " + n);
+        check(h, level.getBlockState(floor).getLightEmission() == 0, "torch still lit");
+        check(h, !level.getBlockState(camp).getValue(net.minecraft.world.level.block.CampfireBlock.LIT), "campfire still lit");
+        com.minceraft.mobs.Snuffer.restoreAll();
+        check(h, level.getBlockState(floor).is(net.minecraft.world.level.block.Blocks.TORCH), "torch not restored");
+        check(h, level.getBlockState(camp).getValue(net.minecraft.world.level.block.CampfireBlock.LIT), "campfire not relit");
+        level.setBlockAndUpdate(floor, net.minecraft.world.level.block.Blocks.AIR.defaultBlockState());
+        level.setBlockAndUpdate(camp, net.minecraft.world.level.block.Blocks.AIR.defaultBlockState());
         h.succeed();
     }
 }

@@ -71,3 +71,7 @@ print('ok')
 # Deep Shard: an echo shard in deep teal.
 save(recolor(vtex('item/echo_shard'), '0b2a33', '7af0e0'), 'item/deep_shard')
 print('ok')
+
+# Malnourished effect icon: the hunger icon in sickly yellow-brown.
+save(recolor(vtex('mob_effect/hunger'), '3a2c0c', 'd8c060'), 'mob_effect/malnourished')
+print('ok')

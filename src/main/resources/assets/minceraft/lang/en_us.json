@@ -159,5 +159,6 @@
   "minceraft.cave.collapse_warning": "The cave groans. More mining could bring the roof down.",
   "minceraft.cave.collapse": "The cave is collapsing! Get to the surface.",
   "minceraft.cave.calm": "The caves have gone quiet.",
-  "minceraft.disturbance.show": "%s's disturbance: %s"
+  "minceraft.disturbance.show": "%s's disturbance: %s",
+  "effect.minceraft.malnourished": "Malnourished"
 }

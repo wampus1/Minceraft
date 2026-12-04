@@ -6,7 +6,7 @@
     "AnvilMenuAccessor", "AnvilMenuMixin", "BlockItemMixin", "ServerExplosionMixin", "FireworkRocketItemMixin", "FoodDataMixin", "FoodPropertiesMixin", "ItemStackMixin", "ItemUseDurationMixin", "MaceItemMixin",
     "CraftingMenuMixin",
     "EntityPortalMixin",
-    "IronGolemMixin", "ItemCombinerMenuAccessor", "LivingEntityDamageMixin", "MerchantOfferMixin", "ServerPlayerMerchantMixin",
+    "IronGolemMixin", "ItemCombinerMenuAccessor", "LivingEntityClimbMixin", "LivingEntityDamageMixin", "MobMixin", "MerchantOfferMixin", "ServerPlayerMerchantMixin",
     "SmithingMenuMixin", "VillagerMixin"
   ],
   "injectors": {

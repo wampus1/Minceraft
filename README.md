@@ -64,6 +64,12 @@ Costs and payouts can be edited in `config/minceraft.json`.
 - The camera shakes during waves and cave-ins. Turn it off with `cameraShake` in `config/minceraft-client.json`.
 - `/minceraft disturbance <player> [value]` shows or sets disturbance (ops).
 
+### Caving: deeper monsters
+- Below Y 0, monsters get up to +25% health, +15% damage and +10% speed (full at Y −64).
+- Some become **enhanced**: slightly bigger, with a faint purple aura. The chance is up to 5% from depth plus up to 5% from disturbance, −1% per light source within 12 blocks, capped at 10%. Spawner mobs never are.
+- Enhanced mobs get 1–3 of: **Dash, Leaper, Ride, Poison, Buddies, Recruiter, Prepared, Effective, Climber, Explody, Shell, Regenerative, Lightsnuffer, Splitter**. Each has its own warning sign (wind-up whoosh, cloud puffs, dripping slime, recruit beam, scraping, hissing, arrows pinging off, green sparkles, an inhale and smoke, pink wobble).
+- If players dealt at least half the damage, an enhanced mob drops one reward roll per ability (XP bottles, bread, steak, copper, iron, gold, golden apple, diamonds, or a low-level book once the Enchanting Age arrives), and has a 10% chance of a Deep Shard.
+
 ### Survival
 - **Gear doesn't wear out from use.** Each death costs every damageable item one durability point instead. Wood has 1 point; stone, copper and gold 2; iron 3; diamond 4; netherite 5. Dying again within 20 minutes costs nothing.
 - At 0 points an item is **broken**, not destroyed: no stats and can't be used until you fix it with its tier's **Repair Kit** at an anvil (1 level). Kits are 2 of the material + 1 string (netherite: 1 ingot + 1 string). Raw materials no longer repair gear in an anvil.

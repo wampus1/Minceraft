@@ -67,11 +67,13 @@ Lava tubes, sinkholes/cenotes, honeycomb pockets, column forests, natural bridge
 - **Collapse**: natural ceiling blocks within 24 blocks crack for 1.5 s then fall (2–4 damage); 80% shatter, 20% land. Never ore, player-placed blocks, or blocks within 3 of a player-placed full block, or into a 1-wide tunnel a player is in. Rate rises the longer you stay.
 - HUD gauge above the hotbar with threshold marks; escalating rumble/dust/camera-shake cues (shake toggleable, subtitles).
 
-### Mobs
+### Mobs ✅
 - Depth scaling Y 0 → −64: up to +25% health, +15% damage, +10% speed.
 - Enhanced chance: 0% at Y≥0 → 5% at Y −64, +up to 5% from disturbance, −1% per light source within 12 blocks, cap **10%**. Never spawner mobs, buddies, split copies, silverfish/endermites.
 - Enhanced look: 1.15× scale + aura + per-ability tells. 1 ability above Y −16, 1–2 to −40, 1–3 below.
 - Abilities: Dash, Leaper, Ride, Poison, Buddies, Recruiter, Prepared, Effective, Climber, Explody, Shell, Regenerative, Lightsnuffer (torches out 12 s then relight), Splitter. (Numbers and exclusions as in the chat spec.)
+- Ride: mounts nearby monsters; against a player it clings to them for up to 4 s (sneak 1 s or hit it to shake it off).
+- Lightsnuffer: torches become burnt-out (unlit redstone) torches, campfires/candles go out, jack o'lanterns go dark; all relight after 12 s. Breaking a snuffed torch just relights it.
 - Rewards only if players did ≥50% of the damage; one weighted roll per ability (XP bottles, bread, steak, copper, iron, gold, golden apple, 1–3 diamonds, low-level book from Enchanting age) + 10% Deep Shard.
 
 ### Delver's Shrine and boons
