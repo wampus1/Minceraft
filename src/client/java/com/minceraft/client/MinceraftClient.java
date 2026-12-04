@@ -16,5 +16,6 @@ public class MinceraftClient implements ClientModInitializer {
         net.minecraft.client.gui.screens.MenuScreens.register(com.minceraft.registry.ModMenus.SHRINE, com.minceraft.client.screen.ShrineScreen::new);
         net.minecraft.client.gui.screens.MenuScreens.register(com.minceraft.registry.ModMenus.STATUE, com.minceraft.client.screen.StatueScreen::new);
         net.minecraft.client.gui.screens.MenuScreens.register(com.minceraft.registry.ModMenus.AGES, com.minceraft.client.screen.AgeScreen::new);
+        net.minecraft.client.gui.screens.MenuScreens.register(com.minceraft.registry.ModMenus.COOKING_POT, com.minceraft.client.screen.CookingScreen::new);
     }
 }

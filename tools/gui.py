@@ -126,7 +126,49 @@ def ages():
             for y in range(3): px[x, row + y] = hexc(ramp[y])
     im.save(os.path.join(ROOT, 'gui/container/ages.png'))
 
+def vanilla_sprite(name):
+    """A sprite from the Minecraft client jar in Loom's cache, or None if it isn't there."""
+    import glob, io, zipfile
+    for jar in glob.glob(os.path.expanduser('~/.gradle/caches/fabric-loom/*/minecraft-client.jar')):
+        with zipfile.ZipFile(jar) as z:
+            try: return Image.open(io.BytesIO(z.read('assets/minecraft/textures/gui/sprites/' + name + '.png'))).convert('RGBA')
+            except KeyError: pass
+    return None
+
+def silhouette(im, sprite, x, y, color):
+    """Paint the sprite's shape flat in {@code color}, like the empty arrow and flame of a furnace."""
+    if sprite is None: return
+    px = im.load()
+    for yy in range(sprite.height):
+        for xx in range(sprite.width):
+            p = sprite.getpixel((xx, yy))
+            if p[3] > 0 and p[:3] != (198, 198, 198): px[x + xx, y + yy] = color  # the sprite sits on panel grey
+
+def cooking_pot():
+    """The Cooking Pot screen (212x176): a food tray, a seasoning tray, a platter slot over the fire, an arrow to the
+    meal it would make, then the inventory. The fill of the arrow and flame are vanilla furnace sprites drawn live."""
+    im = Image.new('RGBA', (256, 256), (0, 0, 0, 0))
+    panel(im, 0, 0, 212, 176)
+    inset(im, 6, 17, 58, 40, hexc('#7a5634'))            # food tray, a wooden board
+    inset(im, 70, 17, 58, 40, hexc('#5d7044'))           # seasoning tray, herb green
+    px = im.load()
+    for y in (27, 46):                                   # board grain
+        for x in range(7, 63):
+            if px[x, y] == hexc('#7a5634'): px[x, y] = hexc('#6a4a2c')
+    for i in range(6):
+        slot(im, 8 + (i % 3) * 18, 19 + (i // 3) * 18, hexc('#9c7a55'), hexc('#4a321c'), hexc('#c9a77e'))
+        slot(im, 72 + (i % 3) * 18, 19 + (i // 3) * 18, hexc('#869a6a'), hexc('#3a4a28'), hexc('#b4c79a'))
+    slot(im, 136, 28)
+    ghost(im, os.path.join(ROOT, 'item/platter.png'), 136, 28)
+    silhouette(im, vanilla_sprite('container/furnace/lit_progress'), 137, 48, hexc('#8b8b8b'))  # the fire under it
+    silhouette(im, vanilla_sprite('container/furnace/burn_progress'), 156, 29, hexc('#8b8b8b'))
+    inset(im, 182, 23, 26, 26)                           # the meal, like a furnace's output
+    for x, y in [(26 + c * 18, 94 + r * 18) for r in range(3) for c in range(9)] + [(26 + c * 18, 152) for c in range(9)]:
+        slot(im, x, y)
+    im.save(os.path.join(ROOT, 'gui/container/cooking_pot.png'))
+
 if __name__ == '__main__':
     shrine()
     statue()
     ages()
+    cooking_pot()

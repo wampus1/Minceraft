@@ -20,6 +20,9 @@ public final class ModMenus {
             Identifier.fromNamespaceAndPath(Minceraft.MOD_ID, "ages"),
             new net.fabricmc.fabric.api.menu.v1.ExtendedMenuType<>(com.minceraft.age.AgeMenu::new, com.minceraft.age.AgeMenu.Opening.CODEC));
 
+    public static final MenuType<com.minceraft.meal.CookingMenu> COOKING_POT = Registry.register(BuiltInRegistries.MENU,
+            Identifier.fromNamespaceAndPath(Minceraft.MOD_ID, "cooking_pot"), new MenuType<>(com.minceraft.meal.CookingMenu::new, FeatureFlags.VANILLA_SET));
+
     private ModMenus() {}
 
     public static void init() {}
