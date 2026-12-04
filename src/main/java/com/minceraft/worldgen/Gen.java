@@ -72,6 +72,8 @@ public final class Gen {
         if (!canWrite(p) || !underground(p)) return false;
         BlockState s = get(p);
         if (!natural(s) && !s.isAir()) return false;
+        // Never open up the side or underside of existing water or lava: it would stand as a wall.
+        if (natural(s) && besideFluid(p)) return false;
         if (s.isAir() && with.isAir()) { carved.add(p.asLong()); return true; }
         level.setBlock(p, with, Block.UPDATE_CLIENTS);
         carved.add(p.asLong());
@@ -85,15 +87,88 @@ public final class Gen {
         if (cur.isAir() || natural(cur)) level.setBlock(p, s, Block.UPDATE_CLIENTS);
     }
 
-    /** Carve an ellipsoid. */
+    private boolean besideFluid(BlockPos p) {
+        BlockPos.MutableBlockPos n = new BlockPos.MutableBlockPos();
+        for (Direction d : Direction.values()) {
+            if (d == Direction.DOWN) continue; // a pool's surface below open air is fine
+            if (!get(n.setWithOffset(p, d)).getFluidState().isEmpty()) return true;
+        }
+        return false;
+    }
+
+    /** How much walls bulge in and out (fraction of the radius). Tests may set 0 for exact shapes. */
+    public double warp = 0.22;
+
+    /** Smooth 3D noise in -1..1 for organic walls. */
+    public double noise(double x, double y, double z) {
+        return Noise.of(level.getSeed()).get(x / 7.0, y / 5.0, z / 7.0);
+    }
+
+    /** Inside test for a warped ellipsoid: the wall wanders by {@link #warp}. */
+    public boolean insideBlob(int x, int y, int z, double cx, double cy, double cz, double rx, double ry, double rz) {
+        double dx = (x + 0.5 - cx) / rx, dy = (y + 0.5 - cy) / ry, dz = (z + 0.5 - cz) / rz;
+        double d = dx * dx + dy * dy + dz * dz;
+        if (d > (1 + warp) * (1 + warp)) return false;
+        return d <= Math.pow(1 + warp * noise(x, y, z), 2);
+    }
+
+    /** Carve an ellipsoid with organic, noise-warped walls. */
     public void ellipsoid(double cx, double cy, double cz, double rx, double ry, double rz) {
         BlockPos.MutableBlockPos m = new BlockPos.MutableBlockPos();
-        for (int x = (int) Math.floor(cx - rx); x <= cx + rx; x++)
-            for (int y = (int) Math.floor(cy - ry); y <= cy + ry; y++)
-                for (int z = (int) Math.floor(cz - rz); z <= cz + rz; z++) {
-                    double dx = (x + 0.5 - cx) / rx, dy = (y + 0.5 - cy) / ry, dz = (z + 0.5 - cz) / rz;
-                    if (dx * dx + dy * dy + dz * dz <= 1) carve(m.set(x, y, z));
-                }
+        double w = 1 + warp;
+        for (int x = (int) Math.floor(cx - rx * w); x <= cx + rx * w; x++)
+            for (int y = (int) Math.floor(cy - ry * w); y <= cy + ry * w; y++)
+                for (int z = (int) Math.floor(cz - rz * w); z <= cz + rz * w; z++)
+                    if (insideBlob(x, y, z, cx, cy, cz, rx, ry, rz)) carve(m.set(x, y, z));
+    }
+
+    /**
+     * A winding tunnel from {@code a} toward {@code b}, wandering with noise and narrowing and
+     * widening as it goes. Stops early if it breaks into a cave that isn't ours.
+     */
+    public void worm(BlockPos a, BlockPos b, double radius) {
+        double x = a.getX() + 0.5, y = a.getY() + 0.5, z = a.getZ() + 0.5;
+        double len = Math.sqrt(a.distSqr(b));
+        int steps = (int) Math.ceil(len / 1.2) + 4;
+        for (int i = 0; i < steps; i++) {
+            double tx = b.getX() + 0.5 - x, ty = b.getY() + 0.5 - y, tz = b.getZ() + 0.5 - z;
+            double d = Math.sqrt(tx * tx + ty * ty + tz * tz);
+            if (d < 1.5) break;
+            // wander sideways, less as we close in
+            double wob = Math.min(1, d / 12);
+            double nx = noise(x * 0.6, y, z * 0.6 + 100) * wob, nz = noise(x * 0.6 + 100, y, z * 0.6) * wob;
+            x += tx / d * 1.2 + nx * 0.8;
+            y += ty / d * 1.2 * 0.8;
+            z += tz / d * 1.2 + nz * 0.8;
+            double r = radius * (0.8 + 0.35 * noise(x, y * 2, z));
+            double save = warp;
+            warp = 0.12;
+            ellipsoid(x, y, z, r, r * 0.85, r);
+            warp = save;
+        }
+    }
+
+    /**
+     * Existing cave air (not carved by us) nearest to {@code from}, between {@code minD} and
+     * {@code maxD} away and inside our bounds, sampled on a coarse grid. Null if there is none.
+     */
+    public BlockPos nearestForeignAir(BlockPos from, int minD, int maxD) {
+        BlockPos best = null;
+        double bestD = Double.MAX_VALUE;
+        BlockPos.MutableBlockPos m = new BlockPos.MutableBlockPos();
+        for (int x = -maxD; x <= maxD; x += 3) for (int y = -maxD / 2; y <= maxD / 2; y += 3) for (int z = -maxD; z <= maxD; z += 3) {
+            double d2 = x * x + y * y * 2.0 + z * z;
+            if (d2 < minD * minD || d2 > maxD * maxD || d2 >= bestD) continue;
+            m.set(from.getX() + x, from.getY() + y, from.getZ() + z);
+            if (!canWrite(m) || carved.contains(m.asLong()) || !underground(m) || !get(m).isAir()) continue;
+            // drop to the floor under this sample: somewhere we could walk out onto
+            int drop = 0;
+            while (drop < 8 && get(m.below()).isAir()) { m.move(Direction.DOWN); drop++; }
+            if (!solid(m.below()) || carved.contains(m.asLong())) continue;
+            best = m.immutable();
+            bestD = d2;
+        }
+        return best;
     }
 
     /** Carve a tube of radius {@code r} between two points. */

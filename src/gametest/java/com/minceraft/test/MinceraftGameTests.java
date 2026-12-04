@@ -971,22 +971,25 @@ public class MinceraftGameTests {
             int i = 0;
             for (var shape : com.minceraft.worldgen.CaveShapeFeature.Shape.values()) {
                 BlockPos o = new BlockPos(4_000_008 + i++ * 64, 40, 8);
-                fillBox(level, o.offset(-22, -20, -22), o.offset(22, 20, 22), stone);
+                fillBox(level, o.offset(-30, -36, -30), o.offset(30, 26, 30), air);
+                fillBox(level, o.offset(-22, -34, -22), o.offset(22, 20, 22), stone);
                 boolean placed = new com.minceraft.worldgen.CaveShapeFeature(shape).place(level, gen, net.minecraft.util.RandomSource.create(i), o);
                 int open = 0;
-                for (BlockPos p : BlockPos.betweenClosed(o.offset(-22, -20, -22), o.offset(22, 20, 22))) if (!level.getBlockState(p).is(net.minecraft.world.level.block.Blocks.STONE)) open++;
+                for (BlockPos p : BlockPos.betweenClosed(o.offset(-22, -34, -22), o.offset(22, 20, 22))) if (!level.getBlockState(p).is(net.minecraft.world.level.block.Blocks.STONE)) open++;
                 if (!placed || open < 60) bad.append(shape).append('=').append(open).append(' ');
-                fillBox(level, o.offset(-22, -20, -22), o.offset(22, 20, 22), air);
+                String leak = com.minceraft.worldgen.Pools.leakIn(level, net.minecraft.world.level.levelgen.structure.BoundingBox.fromCorners(o.offset(-30, -36, -30), o.offset(30, 26, 30)));
+                if (leak != null) bad.append(shape).append(" leaks at ").append(leak).append(' ');
+                fillBox(level, o.offset(-30, -36, -30), o.offset(30, 26, 30), air);
             }
         } finally {
             com.minceraft.worldgen.Gen.ignoreSurface = false;
         }
-        check(h, bad.isEmpty(), "shapes carved too little: " + bad);
+        check(h, bad.isEmpty(), "bad shapes: " + bad);
         h.succeed();
     }
 
     @GameTest
-    public void buriedOreIsThinnedAndExposedOreDoubled(GameTestHelper h) {
+    public void buriedOreIsThinnedAndExposedOreRaisedAFifth(GameTestHelper h) {
         var level = h.getLevel();
         BlockPos o = new BlockPos(4_200_000, 40, 0);
         var stone = net.minecraft.world.level.block.Blocks.STONE.defaultBlockState();
@@ -996,11 +999,12 @@ public class MinceraftGameTests {
         var iron = net.minecraft.world.level.block.Blocks.IRON_ORE.defaultBlockState();
         int buried = 0;
         for (int x = 2; x < 14; x += 2) for (int z = 2; z < 14; z += 2) { level.setBlock(o.offset(x, 2, z), iron, 2); buried++; }
-        for (int x = 2; x < 14; x += 3) level.setBlock(o.offset(x, 5, 3), iron, 2); // exposed (floor of the cave)
+        int exposed = 0;
+        for (int x = 2; x < 14; x++) for (int z = 2; z < 14; z += 3) { level.setBlock(o.offset(x, 5, z), iron, 2); exposed++; } // cave floor
         var box = net.minecraft.world.level.levelgen.structure.BoundingBox.fromCorners(o, o.offset(15, 15, 15));
         int[] r = com.minceraft.worldgen.CavePass.redistributeOres(level, net.minecraft.util.RandomSource.create(7), box, (x, z) -> Integer.MAX_VALUE);
         check(h, r[0] > buried * 0.3 && r[0] < buried * 0.9, "removed " + r[0] + " of " + buried);
-        check(h, r[1] >= 3, "added only " + r[1]);
+        check(h, r[1] >= exposed * 0.15 && r[1] <= exposed * 0.25, "added " + r[1] + " to " + exposed + " exposed (want ~20%)");
         fillBox(level, o, o.offset(15, 15, 15), net.minecraft.world.level.block.Blocks.AIR.defaultBlockState());
         h.succeed();
     }
@@ -1208,6 +1212,93 @@ public class MinceraftGameTests {
         check(h, level.getBlockState(wet).is(net.minecraft.world.level.block.Blocks.STONE), "block touching water removed");
         check(h, settle.removed() == 3, "removed " + settle.removed());
         for (var p : BlockPos.betweenClosed(o, o.offset(10, 8, 10))) level.setBlock(p, air, 2);
+        h.succeed();
+    }
+
+    @GameTest(maxTicks = 200)
+    public void greatCavernSpansChunksSeamlessly(GameTestHelper h) {
+        var level = h.getLevel();
+        com.minceraft.worldgen.Gen.ignoreSurface = true;
+        try {
+            var stone = net.minecraft.world.level.block.Blocks.STONE.defaultBlockState();
+            BlockPos c = new BlockPos(4_600_032, 20, 32);
+            var room = new com.minceraft.worldgen.GreatCavern.Room(c.getX(), c.getY(), c.getZ(), 26, 12, 24);
+            fillBox(level, c.offset(-40, -18, -40), c.offset(40, 18, 40), stone);
+            int total = 0;
+            for (int cx = -3; cx <= 2; cx++) for (int cz = -3; cz <= 2; cz++)
+                total += com.minceraft.worldgen.GreatCavern.carve(level, net.minecraft.util.RandomSource.create(cx * 31 + cz), c.offset(cx * 16, 0, cz * 16), room);
+            check(h, total > 20000, "great cavern too small: " + total);
+            // walk across the middle: open nearly the whole way, no chunk-edge seams
+            // walk the inner span (walls may pull in up to 30%): open nearly all the way, pillars aside
+            int open = 0;
+            for (int x = -16; x <= 16; x++) if (level.getBlockState(c.offset(x, 0, 0)).isAir()) open++;
+            StringBuilder line = new StringBuilder();
+            for (int x = -30; x <= 30; x++) line.append(level.getBlockState(c.offset(x, 0, 0)).isAir() ? '.' : '#');
+            StringBuilder line2 = new StringBuilder();
+            for (int x = -30; x <= 30; x++) line2.append(level.getBlockState(c.offset(x, 0, 7)).isAir() ? '.' : '#');
+            check(h, open >= 26, "middle line mostly rock: " + open + "/33 " + line + " | " + line2);
+            fillBox(level, c.offset(-40, -18, -40), c.offset(40, 18, 40), net.minecraft.world.level.block.Blocks.AIR.defaultBlockState());
+        } finally {
+            com.minceraft.worldgen.Gen.ignoreSurface = false;
+        }
+        h.succeed();
+    }
+
+    @GameTest(maxTicks = 200)
+    public void caveLinkJoinsSeparateCaves(GameTestHelper h) {
+        var level = h.getLevel();
+        com.minceraft.worldgen.Gen.ignoreSurface = true;
+        try {
+            var stone = net.minecraft.world.level.block.Blocks.STONE.defaultBlockState();
+            var air = net.minecraft.world.level.block.Blocks.AIR.defaultBlockState();
+            BlockPos o = new BlockPos(4_800_008, 20, 8);
+            while (!com.minceraft.worldgen.Links.allowed(level.getSeed(), o, o.east(20))) o = o.offset(112, 0, 0);
+            fillBox(level, o.offset(-24, -12, -24), o.offset(24, 12, 24), stone);
+            fillBox(level, o.offset(-3, -2, -3), o.offset(3, 2, 3), air);          // cave A around the origin
+            fillBox(level, o.offset(18, -2, -3), o.offset(23, 2, 3), air);         // cave B 20 blocks east
+            boolean linked = false;
+            for (int seed = 0; seed < 8 && !linked; seed++) linked = new com.minceraft.worldgen.CaveLink().place(level, level.getChunkSource().getGenerator(), net.minecraft.util.RandomSource.create(seed), o);
+            check(h, linked, "no link dug");
+            // a path of air now runs from A to B
+            java.util.Set<Long> seen = new java.util.HashSet<>();
+            java.util.ArrayDeque<BlockPos> q = new java.util.ArrayDeque<>(java.util.List.of(o));
+            seen.add(o.asLong());
+            boolean reached = false;
+            while (!q.isEmpty() && seen.size() < 20000) {
+                BlockPos p = q.poll();
+                if (p.getX() >= o.getX() + 18) { reached = true; break; }
+                for (var d : net.minecraft.core.Direction.values()) {
+                    BlockPos n = p.relative(d);
+                    if (Math.abs(n.getX() - o.getX()) > 24 || Math.abs(n.getZ() - o.getZ()) > 24 || Math.abs(n.getY() - o.getY()) > 12) continue;
+                    if (level.getBlockState(n).isAir() && seen.add(n.asLong())) q.add(n);
+                }
+            }
+            check(h, reached, "caves still separate");
+            fillBox(level, o.offset(-24, -12, -24), o.offset(24, 12, 24), air);
+        } finally {
+            com.minceraft.worldgen.Gen.ignoreSurface = false;
+        }
+        h.succeed();
+    }
+
+    @GameTest
+    public void carvingNeverBreachesWater(GameTestHelper h) {
+        var level = h.getLevel();
+        com.minceraft.worldgen.Gen.ignoreSurface = true;
+        try {
+            var stone = net.minecraft.world.level.block.Blocks.STONE.defaultBlockState();
+            BlockPos o = new BlockPos(5_000_008, 20, 8);
+            fillBox(level, o.offset(-10, -6, -10), o.offset(10, 6, 10), stone);
+            fillBox(level, o.offset(-6, -2, -2), o.offset(-3, -1, 2), net.minecraft.world.level.block.Blocks.WATER.defaultBlockState()); // a pool to the west
+            var g = new com.minceraft.worldgen.Gen(level, net.minecraft.util.RandomSource.create(1), o);
+            g.warp = 0;
+            g.ellipsoid(o.getX() + 0.5, o.getY() - 1, o.getZ() + 0.5, 6, 3, 6); // overlaps the pool's east wall
+            String leak = com.minceraft.worldgen.Pools.leakIn(level, net.minecraft.world.level.levelgen.structure.BoundingBox.fromCorners(o.offset(-10, -6, -10), o.offset(10, 6, 10)));
+            check(h, leak == null, "carving opened the pool: " + leak);
+            fillBox(level, o.offset(-10, -6, -10), o.offset(10, 6, 10), net.minecraft.world.level.block.Blocks.AIR.defaultBlockState());
+        } finally {
+            com.minceraft.worldgen.Gen.ignoreSurface = false;
+        }
         h.succeed();
     }
 }

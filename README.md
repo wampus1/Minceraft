@@ -66,7 +66,10 @@ Costs and payouts can be edited in `config/minceraft.json`.
 - The camera shakes during waves and cave-ins. Turn it off with `cameraShake` in `config/minceraft-client.json`.
 
 ### Caving: new caves (new chunks only)
-- **Ore:** most ore buried in solid rock is gone (60%), and there's about twice as much on cave walls, floors and ceilings. Explore caves instead of strip-mining.
+- **Ore:** most ore buried in solid rock is gone (60%), and there's about 1.2× as much on cave walls, floors and ceilings. Explore caves instead of strip-mining.
+- **Great caverns:** about one in every 160×160 area holds a huge room, up to ~80 blocks across and 35 tall, with a rolling floor and natural rock pillars.
+- **Connected caves:** winding tunnels join nearby caves far more often, so you can follow a system a long way. Links stay within ~112-block regions (a quarter of regions get none), so no single cave sprawls forever.
+- Cave walls are noise-warped rather than smooth shapes, and new shapes tunnel out to caves near them. Water and lava only ever fill a real basin to a flat level, wall to wall; carving never cuts into the side of a pool.
 - **New shapes:** basalt-lined lava tubes with lava channels, honeycomb pockets, flat caverns full of stone columns, chasms crossed by natural stone bridges, spiral shafts with a ledge winding down to a pool, terraced pools fed by a spring, collapsed caverns full of rubble, and open sinkholes from the surface down to a pool. Rarer set pieces: giant geode chambers, mossy waterfall caverns, and a cave holding a giant skeleton.
 - **Cave zones:** large regions where caves take on a theme at certain depths: **Root Tangles** (rooted dirt, moss, hanging roots), **Flooded Grottos** (flooded low caves, clay, seagrass, dripleaf), **Fossil Hollows** (calcite and bone), **Fungal Depths** (mycelium, mushrooms, small giant mushrooms, shroomlights), **Magma Tubes** (basalt, blackstone, magma, lava dips), **Crystal Caverns** (calcite, amethyst, crystal buds).
 

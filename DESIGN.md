@@ -62,12 +62,16 @@ Server-wide progression: Iron → Diamond → Redstone → Dimensional → Encha
 
 ## 6. Caving ✅
 ### Ore
-Ore placed after carving: 60% of ore not touching air/water/lava is removed; an extra pass adds ~2× ore veins on cave surfaces.
+Ore placed after carving: 60% of ore not touching air/water/lava is removed; an extra pass adds 20% more ore on cave surfaces (exposed ore ≈1.2×).
 
 ### Cave shapes and biomes
 Lava tubes, sinkholes/cenotes, honeycomb pockets, column forests, natural bridges, spiral shafts, terraced cascades, collapsed caverns; set pieces (giant geode chamber, waterfall cavern, ribcage cave). Biomes: Root Tangles, Flooded Grottos, Fossil Hollows, Fungal Depths, Magma Tubes, Crystal Caverns. Vanilla geysers (26.2) used as-is.
 
 Implementation notes (✅):
+- Fluids (`worldgen/Pools`): no feature places water/lava into a fixed shape. A pool is a flood fill of the actual basin from a seed up to a flat level; if it leaks (escapes the 3x3-chunk window, exceeds its size cap, touches a non-solid block or the other fluid) nothing is placed. `Gen.carve` refuses to open the side or underside of existing fluid. Flooded Grottos use one level per 48×48 area and each basin is filled only by the chunk holding its lowest block, so chunks never disagree. Springs (lone sources in walls) still flow on purpose.
+- Organic shapes: carving uses noise-warped ellipsoids (`Gen.warp`, 3D simplex per seed); cavern floors roll. After a shape is carved it tunnels (`Gen.worm`) to the nearest cave it didn't open into, 12-30 blocks away.
+- Links (`CaveLink`, 2 tries per chunk): from cave air near a random point, find a different cave 16-36 blocks away and dig a winding tunnel. Restricted by `Links`: both ends in the same 112-block region, 75% of regions allow links, and caves with > 6000 reachable air blocks nearby get no more links.
+- Great caverns (`GreatCavern`): 160-block cells, 50% hold a room (rx/rz 24-40, ry 12-18, centre y -32..12). Each chunk carves its own slice from the deterministic room, so rooms span chunks; rolling floor with gravel/tuff/andesite patches, rock pillars where a noise peaks. Collapsed caverns and column forests are now 1 in 16 chunks.
 - No floating debris: after each shape carves, and once per chunk before zone decoration, `worldgen/Settle` clears clumps of up to 48 blocks of rock or cave decoration that touch only air (not ones touching fluid, holding structure blocks, or with a buried core). Carving from a neighbouring chunk can otherwise strand already-placed decoration. Collapsed-cavern boulders and scree rest on the real floor.
 - Shapes are features in the `local_modifications` step (before ores and structures), so ore and structures fill in around them. Rarity per chunk: lava tube 1/20, honeycomb 1/24, column forest 1/28, collapsed cavern 1/28, natural bridge 1/32, cascades 1/32, spiral shaft 1/36, sinkhole 1/80 (from the surface, never into water), waterfall cavern 1/90, ribcage cave 1/110, geode chamber 1/120. Not in the deep dark. Edit `data/minceraft/worldgen/placed_feature/*.json` in a datapack to tune.
 - One pass per chunk after ores (`underground_decoration`): 60% of ore touching no air/water/lava is turned back into stone/deepslate; then each ore type gets as many extra blocks again on exposed cave rock, in clusters of 2–4, at the depths it already appeared at in that chunk.

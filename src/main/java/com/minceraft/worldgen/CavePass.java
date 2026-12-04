@@ -31,8 +31,8 @@ import java.util.function.IntBinaryOperator;
  * Runs once per chunk after ores and structures:
  * <ol>
  *     <li><b>Ore redistribution</b>: 60% of ore that touches no air/water/lava turns back into stone, and every ore type
- *     gets as many extra blocks again on cave walls, floors and ceilings (in small clusters, at the same depths it
- *     already generated at). Ore you can see from a cave is roughly doubled; ore you'd have to strip-mine for is rare.</li>
+ *     gets a fifth as many extra blocks again on cave walls, floors and ceilings (in small clusters, at the same depths it
+ *     already generated at). Ore you can see from a cave is about 1.2x; ore you'd have to strip-mine for is rare.</li>
  *     <li><b>Cave zones</b>: large themed regions (Root Tangles, Flooded Grottos, Fossil Hollows, Fungal Depths, Magma
  *     Tubes, Crystal Caverns) that redecorate cave surfaces in their depth band. Lush caves, dripstone caves and the
  *     deep dark are left alone.</li>
@@ -41,6 +41,8 @@ import java.util.function.IntBinaryOperator;
 public record CavePass() implements Feature {
     public static final MapCodec<CavePass> CODEC = MapCodec.unit(CavePass::new);
     public static final double BURIED_REMOVAL = 0.6;
+    /** Extra exposed ore, as a fraction of what's already exposed: 0.2 makes visible ore 1.2x. */
+    public static final double EXTRA_EXPOSED = 0.2;
 
     @Override public MapCodec<CavePass> codec() { return CODEC; }
 
@@ -100,10 +102,11 @@ public record CavePass() implements Feature {
                 }
             }
         }
-        // the same number of exposed blocks again, in clusters of 2-4 at depths this ore already appears at
+        // a fifth as many exposed blocks again (1.2x the ore you can see), in clusters of 2-4 at depths this ore already appears at
         for (Map.Entry<Block, List<Integer>> e : exposedYs.entrySet()) {
             List<Integer> ys = e.getValue();
-            int budget = ys.size();
+            int budget = (int) Math.round(ys.size() * EXTRA_EXPOSED);
+            if (budget == 0 && random.nextDouble() < ys.size() * EXTRA_EXPOSED) budget = 1;
             int tries = budget * 4;
             while (budget > 0 && tries-- > 0) {
                 int y = ys.get(random.nextInt(ys.size())) + random.nextInt(9) - 4;
@@ -184,13 +187,14 @@ public record CavePass() implements Feature {
         int changed = 0;
         BlockPos.MutableBlockPos m = new BlockPos.MutableBlockPos();
         SimplexNoise water = noises(seed)[2];
+        List<BlockPos> grotto = new ArrayList<>();
         for (int x = box.minX(); x <= box.maxX(); x++) for (int z = box.minZ(); z <= box.maxZ(); z++) {
             Zone zone = forced != null ? forced : zoneAt(seed, x, z, str);
             if (forced != null) str[0] = 1;
             if (zone == null) continue;
             int top = Math.min(box.maxY(), Math.min(zone.maxY + 4, surface.applyAsInt(x, z) - 10));
             int bottom = Math.max(box.minY(), zone.minY - 4);
-            int waterLine = (int) Math.round(-4 + 14 * water.get(x / 70.0, z / 70.0));
+            int waterLine = waterLine(water, x, z);
             for (int y = bottom; y <= top; y++) {
                 m.set(x, y, z);
                 BlockState s = level.getBlockState(m);
@@ -200,9 +204,50 @@ public record CavePass() implements Feature {
                 if (f <= 0) continue;
                 if (forced == null && vanillaCaveBiome(level.getChunk(x >> 4, z >> 4).getNoiseBiome(x >> 2, y >> 2, z >> 2))) continue;
                 changed += decorateAir(level, random, m.immutable(), zone, f, waterLine, box);
+                if (zone == Zone.FLOODED_GROTTOS && f > 0.5f && y <= waterLine && rocky(level.getBlockState(m.below()))) grotto.add(m.immutable());
             }
         }
+        changed += grottoPools(level, random, box, water, grotto);
         return changed;
+    }
+
+    /** Grotto water stands at one flat level per 48x48 area, so a pool's surface is always level. */
+    private static int waterLine(SimplexNoise water, int x, int z) {
+        int cx = Math.floorDiv(x, 48) * 48 + 24, cz = Math.floorDiv(z, 48) * 48 + 24;
+        return (int) Math.round(-4 + 14 * water.get(cx / 70.0, cz / 70.0));
+    }
+
+    /**
+     * Floods the grotto basins that hold water. Each basin is filled by exactly one chunk, the one
+     * holding its lowest block, so neighbouring chunks never disagree about a pool and leave a
+     * wall of water. A basin that leaks or is too big stays dry.
+     */
+    private static int grottoPools(WorldGenLevel level, RandomSource random, BoundingBox box, SimplexNoise water, List<BlockPos> seeds) {
+        if (seeds.isEmpty()) return 0;
+        BoundingBox around = new BoundingBox(box.minX() - 16, level.getMinY() + 5, box.minZ() - 16, box.maxX() + 16, level.getMaxY() - 1, box.maxZ() + 16);
+        java.util.Set<Long> seen = new java.util.HashSet<>();
+        int n = 0;
+        net.minecraft.world.level.block.state.BlockState w = Blocks.WATER.defaultBlockState();
+        for (BlockPos s : seeds) {
+            if (seen.contains(s.asLong()) || !level.getBlockState(s).isAir()) continue;
+            int line = waterLine(water, s.getX(), s.getZ());
+            List<BlockPos> cells = Pools.basin(level, around, s, line, w, 3000, seen);
+            if (cells == null) continue;
+            BlockPos low = cells.get(0);
+            for (BlockPos c : cells) if (c.getY() < low.getY() || (c.getY() == low.getY() && (c.getX() < low.getX() || (c.getX() == low.getX() && c.getZ() < low.getZ())))) low = c;
+            if (!box.isInside(low) || waterLine(water, low.getX(), low.getZ()) != line) continue;
+            for (BlockPos c : cells) level.setBlock(c, w, Block.UPDATE_CLIENTS);
+            n += cells.size();
+            for (BlockPos c : cells) {
+                if (!level.getBlockState(c.below()).isSolidRender() || random.nextFloat() >= 0.2f) continue;
+                boolean deep = level.getBlockState(c.above()).is(Blocks.WATER);
+                level.setBlock(c, (deep && random.nextInt(3) == 0 ? Blocks.TALL_SEAGRASS : Blocks.SEAGRASS).defaultBlockState(), Block.UPDATE_CLIENTS);
+                if (deep && level.getBlockState(c).is(Blocks.TALL_SEAGRASS))
+                    level.setBlock(c.above(), Blocks.TALL_SEAGRASS.defaultBlockState().setValue(net.minecraft.world.level.block.TallSeagrassBlock.HALF,
+                            net.minecraft.world.level.block.state.properties.DoubleBlockHalf.UPPER), Block.UPDATE_CLIENTS);
+            }
+        }
+        return n;
     }
 
     private static boolean rocky(BlockState s) { return Gen.natural(s) && !s.is(Blocks.GRAVEL) && !s.is(Blocks.SAND); }
@@ -226,12 +271,8 @@ public record CavePass() implements Feature {
             }
             case FLOODED_GROTTOS -> {
                 if (onFloor && r.nextFloat() < 0.5f * f) n += set(level, below, r.nextInt(3) == 0 ? Blocks.SAND : Blocks.CLAY, box);
-                if (p.getY() <= waterLine && f > 0.5f) {
-                    n += set(level, p, Blocks.WATER, box);
-                    if (onFloor && r.nextFloat() < 0.2f) n += set(level, p, Blocks.SEAGRASS, box);
-                } else {
+                if (p.getY() > waterLine) {
                     for (Direction d : Direction.Plane.HORIZONTAL) if (rocky(level.getBlockState(p.relative(d))) && r.nextFloat() < 0.15f * f) n += set(level, p.relative(d), Blocks.MOSS_BLOCK, box);
-                    if (onFloor && level.getBlockState(below).is(Blocks.CLAY) && r.nextFloat() < 0.06f) n += set(level, p, Blocks.SMALL_DRIPLEAF, box);
                 }
             }
             case FOSSIL_HOLLOWS -> {

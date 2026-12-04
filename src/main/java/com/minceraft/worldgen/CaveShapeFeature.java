@@ -49,11 +49,31 @@ public record CaveShapeFeature(Shape shape) implements Feature {
             case WATERFALL_CAVERN -> waterfallCavern(g);
             case RIBCAGE_CAVE -> ribcage(g);
         }
+        if (!g.carved.isEmpty()) linkToNearbyCave(g);
         g.settle();
         return !g.carved.isEmpty();
     }
 
     private static final BlockState LAVA = Blocks.LAVA.defaultBlockState(), WATER = Blocks.WATER.defaultBlockState();
+
+    /**
+     * Shapes grow into the caves around them: if there's an existing cave nearby that this shape
+     * didn't open into, a winding tunnel joins them (where {@link Links} allows it).
+     */
+    private static void linkToNearbyCave(Gen g) {
+        BlockPos target = g.nearestForeignAir(g.origin, 12, 30);
+        if (target == null || !Links.allowed(g.level.getSeed(), g.origin, target)) return;
+        // start from the carved floor closest to the target so the tunnel leaves through a wall
+        BlockPos start = null;
+        double best = Double.MAX_VALUE;
+        for (long l : g.carved) {
+            BlockPos p = BlockPos.of(l);
+            double d = p.distSqr(target);
+            if (d < best && g.get(p).isAir()) { best = d; start = p; }
+        }
+        if (start == null || best < 9) return; // already open to it
+        g.worm(start, target, 1.6 + g.random.nextDouble() * 0.8);
+    }
 
     // ---------------- lava tube: a long round tunnel lined with basalt, a lava channel along its floor ----------------
     private static void lavaTube(Gen g) {
@@ -72,16 +92,17 @@ public record CaveShapeFeature(Shape shape) implements Feature {
         }
         g.line(0.75, p -> r.nextInt(3) == 0 ? Blocks.SMOOTH_BASALT.defaultBlockState() : Blocks.BASALT.defaultBlockState());
         BlockPos.MutableBlockPos m = new BlockPos.MutableBlockPos();
-        for (double[] f : floor) {
-            m.set(Mth.floor(f[0]), Mth.floor(f[1]), Mth.floor(f[2]));
-            if (g.carved.contains(m.asLong()) && g.solid(m.below())) {
-                g.set(m, LAVA);
-                for (Direction d : Direction.Plane.HORIZONTAL) {
-                    BlockPos n = m.relative(d);
-                    if (!g.carved.contains(n.asLong()) || !g.solid(n.below())) continue;
-                    g.set(n, r.nextInt(3) == 0 ? LAVA : Blocks.MAGMA_BLOCK.defaultBlockState());
-                }
-            }
+        // Lava settles in the low stretches of the tube floor; magma crusts the floor around it.
+        for (int i = 0; i < floor.size(); i += 3) {
+            double[] f = floor.get(i);
+            BlockPos seed = Pools.floorBelow(g.level, BlockPos.containing(f[0], f[1] + 1, f[2]), 4);
+            if (seed == null || !g.carved.contains(seed.asLong())) continue;
+            Pools.fill(g.level, g.bounds(), seed, seed.getY(), LAVA, 40);
+        }
+        for (long l : g.carved) {
+            m.set(l);
+            if (r.nextInt(6) == 0 && g.get(m).isAir() && Gen.natural(g.get(m.below())) && g.get(m.below()).isSolidRender())
+                g.set(m.move(Direction.DOWN), Blocks.MAGMA_BLOCK.defaultBlockState());
         }
     }
 
@@ -102,10 +123,13 @@ public record CaveShapeFeature(Shape shape) implements Feature {
                 m.set(x0 + x, y, z0 + z);
                 BlockState s = g.get(m);
                 if (y > top - 3 && (s.canBeReplaced() || s.is(net.minecraft.tags.BlockTags.DIRT))) { if (g.canWrite(m)) g.level.setBlock(m, Gen.AIR, 2); g.carved.add(m.asLong()); }
-                else g.carve(m, y < bottom + 5 ? WATER : Gen.AIR);
+                else g.carve(m);
             }
         }
         g.line(0.4, p -> p.getY() < bottom + 1 ? Blocks.CLAY.defaultBlockState() : p.getY() > top - 12 ? Blocks.MOSS_BLOCK.defaultBlockState() : null);
+        // A cenote: water fills whatever the shaft's bottom actually holds, if it holds water at all.
+        BlockPos seed = Pools.floorBelow(g.level, new BlockPos(x0, bottom + 4, z0), 10);
+        if (seed != null) Pools.fill(g.level, g.bounds(), seed, bottom + 4, WATER, 1500);
         return true;
     }
 
@@ -162,10 +186,12 @@ public record CaveShapeFeature(Shape shape) implements Feature {
         BlockPos.MutableBlockPos m = new BlockPos.MutableBlockPos();
         int ox = g.origin.getX(), oy = g.origin.getY(), oz = g.origin.getZ();
         int floor = (int) (oy - ry * 0.55);
-        for (int x = (int) -rx; x <= rx; x++) for (int y = floor; y <= oy + ry; y++) for (int z = (int) -rz; z <= rz; z++) {
-            double dx = x / rx, dy = (y - oy) / ry, dz = z / rz;
-            double wobble = 0.08 * Math.sin(x * 0.7 + z * 0.4);
-            if (dx * dx + dy * dy + dz * dz <= 1 + wobble) g.carve(m.set(ox + x, y, oz + z));
+        double w = 1 + g.warp;
+        for (int x = (int) (-rx * w); x <= rx * w; x++) for (int y = floor - 1; y <= oy + ry * w; y++) for (int z = (int) (-rz * w); z <= rz * w; z++) {
+            // an uneven floor: gentle mounds and dips around the cut line
+            int ground = floor + (int) Math.round(g.noise((ox + x) * 0.5, 0, (oz + z) * 0.5) * 1.4);
+            if (y < ground) continue;
+            if (g.insideBlob(ox + x, y, oz + z, ox + 0.5, oy, oz + 0.5, rx, ry, rz)) g.carve(m.set(ox + x, y, oz + z));
         }
     }
 
@@ -211,10 +237,12 @@ public record CaveShapeFeature(Shape shape) implements Feature {
                     if (diff < 30) continue; // ledge
                 }
                 m.set(ox + x, y, oz + z);
-                g.carve(m, y <= oy - 16 ? WATER : Gen.AIR);
+                g.carve(m);
             }
         }
         g.line(0.2, p -> p.getY() < oy - 16 ? Blocks.CLAY.defaultBlockState() : null);
+        BlockPos seed = Pools.floorBelow(g.level, new BlockPos(ox, oy - 16, oz), 6);
+        if (seed != null) Pools.fill(g.level, g.bounds(), seed, oy - 16, WATER, 400);
     }
 
     // ---------------- terraced cascades: pools stepping down, fed by a spring ----------------
@@ -238,7 +266,7 @@ public record CaveShapeFeature(Shape shape) implements Feature {
                     if (d > dome) continue;
                     m.set(Mth.floor(cx + x), y, Mth.floor(cz + z));
                     if (y == fy) {
-                        if (d <= 3.1) g.carve(m, WATER);
+                        if (d <= 3.1) g.carve(m);
                     } else g.carve(m);
                 }
             }
@@ -248,6 +276,8 @@ public record CaveShapeFeature(Shape shape) implements Feature {
             for (int[] pl : pools) if (p.getY() == pl[1] - 1) return Blocks.CLAY.defaultBlockState();
             return r.nextInt(3) == 0 ? Blocks.MOSS_BLOCK.defaultBlockState() : null;
         });
+        // Each terrace basin fills to its rim (if it holds).
+        for (int[] pl : pools) Pools.fill(g.level, g.bounds(), new BlockPos(pl[0], pl[1], pl[2]), pl[1], WATER, 120);
         // spring in the back wall of the top pool
         BlockPos spring = BlockPos.containing(sx - dx * 4.5, y0 + 3, sz - dz * 4.5);
         if (g.canWrite(spring) && Gen.natural(g.get(spring))) {
@@ -331,17 +361,19 @@ public record CaveShapeFeature(Shape shape) implements Feature {
         int ox = g.origin.getX(), oy = g.origin.getY(), oz = g.origin.getZ();
         BlockPos.MutableBlockPos m = new BlockPos.MutableBlockPos();
         int floor = oy - 8;
-        for (int x = (int) -R; x <= R; x++) for (int y = floor; y <= oy + H; y++) for (int z = (int) -R; z <= R; z++) {
-            double dy = (y - oy) / H;
-            if ((x * x + z * z) / (R * R) + dy * dy > 1) continue;
+        double w = 1 + g.warp;
+        for (int x = (int) (-R * w); x <= R * w; x++) for (int y = floor; y <= oy + H * w; y++) for (int z = (int) (-R * w); z <= R * w; z++) {
+            if (!g.insideBlob(ox + x, y, oz + z, ox + 0.5, oy, oz + 0.5, R, H, R)) continue;
             m.set(ox + x, y, oz + z);
-            boolean pool = y < floor + 3 && x * x + z * z < (R * 0.6) * (R * 0.6);
-            g.carve(m, pool ? WATER : Gen.AIR);
+            g.carve(m);
         }
         g.line(0.5, p -> {
             if (p.getY() < floor) return Blocks.CLAY.defaultBlockState();
             return r.nextInt(3) == 0 ? Blocks.MOSS_BLOCK.defaultBlockState() : null;
         });
+        // The pool fills the cavern floor wall to wall, up to three blocks deep.
+        BlockPos pool = Pools.floorBelow(g.level, new BlockPos(ox, floor + 2, oz), 8);
+        if (pool != null) Pools.fill(g.level, g.bounds(), pool, floor + 2, WATER, 2500);
         // glow berry vines from the ceiling
         for (long l : g.carved) {
             BlockPos p = BlockPos.of(l);
@@ -371,10 +403,11 @@ public record CaveShapeFeature(Shape shape) implements Feature {
         double ra = 17, ry = 8, rb = 8;
         BlockPos.MutableBlockPos m = new BlockPos.MutableBlockPos();
         int floor = (int) (oy - ry * 0.55);
-        for (int a = (int) -ra; a <= ra; a++) for (int y = floor; y <= oy + ry; y++) for (int b = (int) -rb; b <= rb; b++) {
-            double da = a / ra, dy = (y - oy) / ry, db = b / rb;
-            if (da * da + dy * dy + db * db > 1) continue;
-            g.carve(pos(m, alongX, ox, oz, a, y, b));
+        double w = 1 + g.warp;
+        for (int a = (int) (-ra * w); a <= ra * w; a++) for (int y = floor; y <= oy + ry * w; y++) for (int b = (int) (-rb * w); b <= rb * w; b++) {
+            pos(m, alongX, ox, oz, a, y, b);
+            if (alongX ? g.insideBlob(m.getX(), y, m.getZ(), ox + 0.5, oy, oz + 0.5, ra, ry, rb)
+                       : g.insideBlob(m.getX(), y, m.getZ(), ox + 0.5, oy, oz + 0.5, rb, ry, ra)) g.carve(m);
         }
         BlockState spine = Blocks.BONE_BLOCK.defaultBlockState().setValue(RotatedPillarBlock.AXIS, alongX ? Direction.Axis.X : Direction.Axis.Z);
         BlockState upright = Blocks.BONE_BLOCK.defaultBlockState();
