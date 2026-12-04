@@ -1,0 +1,16 @@
+{
+  "gives": {
+    "id": "minecraft:iron_shovel"
+  },
+  "max_uses": 3,
+  "reputation_discount": 0.2,
+  "wants": {
+    "count": 1,
+    "id": "minecraft:emerald"
+  },
+  "xp": 10,
+  "additional_wants": {
+    "id": "minecraft:iron_ingot",
+    "count": 1
+  }
+}

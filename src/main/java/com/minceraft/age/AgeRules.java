@@ -70,6 +70,26 @@ public final class AgeRules {
         return false;
     }
 
+    /**
+     * The age a villager trade result needs, or null if it needs none. Diamond and netherite gear,
+     * redstone components and enchanted gear (not books) wait for their ages.
+     */
+    public static Age requiredAgeForTrade(ItemStack stack) {
+        if (stack.isEmpty()) return null;
+        String path = BuiltInRegistries.ITEM.getKey(stack.getItem()).getPath();
+        boolean gear = stack.has(DataComponents.TOOL) || stack.has(DataComponents.WEAPON) || stack.has(DataComponents.EQUIPPABLE);
+        if (gear && path.startsWith("netherite_")) return Age.NETHERITE;
+        if (stack.isEnchanted() && !stack.is(Items.ENCHANTED_BOOK)) return Age.ENCHANTING;
+        if (gear && path.startsWith("diamond_")) return Age.DIAMOND;
+        if (stack.is(Items.REDSTONE) || (stack.getItem() instanceof BlockItem bi && REDSTONE_COMPONENTS.contains(bi.getBlock()))) return Age.REDSTONE;
+        return null;
+    }
+
+    public static boolean isTradeLocked(ItemStack result) {
+        Age need = requiredAgeForTrade(result);
+        return need != null && !AgeManager.current().atLeast(need);
+    }
+
     /** Before the Enchanting Age, enchantments can't be added with an anvil. */
     public static boolean blocksAnvilEnchanting(ItemStack addition) {
         if (AgeManager.current().enchanting() || addition.isEmpty()) return false;

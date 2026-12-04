@@ -121,5 +121,8 @@
   "minceraft.transfer.offer": "%s offers you %s of their max hearts.",
   "minceraft.transfer.offered": "Offered %s hearts to %s.",
   "minceraft.transfer.received": "You received %s max hearts from %s!",
-  "minceraft.transfer.receiver_full": "%s already has the most hearts they can hold."
+  "minceraft.transfer.receiver_full": "%s already has the most hearts they can hold.",
+  "minceraft.trade.locked": "Unlocks in the %s",
+  "minceraft.grateful_bundle": "Grateful Bundle",
+  "minceraft.villager.cured": "The villager thanks you with a gift!"
 }

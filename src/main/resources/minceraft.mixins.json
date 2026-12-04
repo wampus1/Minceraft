@@ -6,8 +6,8 @@
     "AnvilMenuMixin",
     "CraftingMenuMixin",
     "EntityPortalMixin",
-    "ItemCombinerMenuAccessor",
-    "SmithingMenuMixin"
+    "IronGolemMixin", "ItemCombinerMenuAccessor", "LivingEntityDamageMixin", "MerchantOfferMixin", "ServerPlayerMerchantMixin",
+    "SmithingMenuMixin", "VillagerMixin"
   ],
   "injectors": {
     "defaultRequire": 1

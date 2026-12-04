@@ -55,6 +55,14 @@ payout when the next age starts. Boss items (Elder Eyes, the Warden Catalyst, th
 Elder Guardians drop an **Elder Eye**, the Warden drops a **Warden Catalyst**, and ominous trial vaults have a 5% chance of a **Boss Key**.
 Costs and payouts can be edited in `config/minceraft.json`.
 
+### Villagers
+- Tool and armor trades cost part of the material plus fewer emeralds (diamond pickaxe = 1 diamond + 10 emeralds) and never come enchanted.
+- Trades for things your server hasn't unlocked yet (e.g. diamond gear in the Iron Age, redstone before the Redstone Age) appear grayed out with "Unlocks in the … Age" and can't be used until then.
+- Curing a zombie villager gives a one-time **Grateful Bundle** instead of discounts.
+- Villagers kept in tiny spaces (checked every 5 minutes: room to walk, reachable bed and workstation, some sky) refuse to trade. They shake their head, outline their space in red, and show a thought bubble with a bed and their workstation.
+- Iron golems have 150 health, regenerate slowly, and their swing hits nearby monsters too. Armorers walk over and repair hurt golems during the day.
+- Villagers take 30% less damage from monsters.
+
 ### Duels
 - `/duel <player>` – a fight where nobody loses hearts to each other. The loser drops to 1 HP instead of dying.
 - `/duel <player> <hearts>` – wager hearts; `... items` – both players also stake items in a chest.

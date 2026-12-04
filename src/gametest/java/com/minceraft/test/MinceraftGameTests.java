@@ -1,5 +1,6 @@
 package com.minceraft.test;
 
+import net.minecraft.core.BlockPos;
 import com.minceraft.data.MinceraftState;
 import com.minceraft.data.PlayerRecord;
 import com.minceraft.hearts.HeartManager;
@@ -271,10 +272,102 @@ public class MinceraftGameTests {
     @GameTest
     public void allMixinsApply(GameTestHelper h) {
         for (String c : List.of("net.minecraft.world.inventory.CraftingMenu", "net.minecraft.world.inventory.AnvilMenu",
-                "net.minecraft.world.inventory.SmithingMenu", "net.minecraft.world.inventory.ItemCombinerMenu")) {
+                "net.minecraft.world.inventory.SmithingMenu", "net.minecraft.world.inventory.ItemCombinerMenu",
+                "net.minecraft.world.entity.npc.villager.Villager", "net.minecraft.world.entity.animal.golem.IronGolem",
+                "net.minecraft.world.item.trading.MerchantOffer", "net.minecraft.world.entity.LivingEntity")) {
             try { Class.forName(c, true, getClass().getClassLoader()); }
             catch (Throwable t) { h.fail("mixin target failed to load: " + c + ": " + t); return; }
         }
+        h.succeed();
+    }
+
+    // ------------------------------------------------------------ villagers
+
+    @GameTest
+    public void ageLockedTradesAreGrayedAndUnusable(GameTestHelper h) {
+        var server = h.getLevel().getServer();
+        com.minceraft.age.Age before = com.minceraft.age.AgeManager.current();
+        try {
+            com.minceraft.age.AgeManager.setAge(server, com.minceraft.age.Age.IRON);
+            var diamond = new net.minecraft.world.item.trading.MerchantOffer(
+                    new net.minecraft.world.item.trading.ItemCost(net.minecraft.world.item.Items.EMERALD, 10),
+                    new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.DIAMOND_PICKAXE), 3, 10, 0.2f);
+            var iron = new net.minecraft.world.item.trading.MerchantOffer(
+                    new net.minecraft.world.item.trading.ItemCost(net.minecraft.world.item.Items.EMERALD, 2),
+                    new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.IRON_PICKAXE), 3, 10, 0.2f);
+            var book = new net.minecraft.world.item.trading.MerchantOffer(
+                    new net.minecraft.world.item.trading.ItemCost(net.minecraft.world.item.Items.EMERALD, 2),
+                    new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.ENCHANTED_BOOK), 3, 10, 0.2f);
+            check(h, diamond.isOutOfStock(), "diamond trade usable in Iron Age");
+            check(h, !iron.isOutOfStock() && !book.isOutOfStock(), "iron/book trade locked");
+            var offers = new net.minecraft.world.item.trading.MerchantOffers();
+            offers.add(diamond); offers.add(iron);
+            var shown = com.minceraft.villager.TradeDisplay.forClient(offers);
+            check(h, shown.get(0).getUses() == shown.get(0).getMaxUses(), "locked trade not shown sold out");
+            check(h, !shown.get(0).getResult().getOrDefault(net.minecraft.core.component.DataComponents.LORE, net.minecraft.world.item.component.ItemLore.EMPTY).lines().isEmpty(), "locked trade has no unlock line");
+            check(h, diamond.getUses() == 0 && diamond.getResult().getOrDefault(net.minecraft.core.component.DataComponents.LORE, net.minecraft.world.item.component.ItemLore.EMPTY).lines().isEmpty(), "server offer was modified");
+            check(h, shown.get(1) == iron, "unlocked trade was copied");
+            com.minceraft.age.AgeManager.setAge(server, com.minceraft.age.Age.DIAMOND);
+            check(h, !diamond.isOutOfStock(), "diamond trade still locked in Diamond Age");
+            check(h, com.minceraft.villager.TradeDisplay.forClient(offers) == offers, "nothing locked but list copied");
+        } finally {
+            com.minceraft.age.AgeManager.setAge(server, before);
+        }
+        h.succeed();
+    }
+
+    @GameTest
+    public void tradeOverridesUseMaterialsAndNoEnchants(GameTestHelper h) {
+        var access = h.getLevel().getServer().registryAccess();
+        var trades = access.lookupOrThrow(net.minecraft.core.registries.Registries.VILLAGER_TRADE);
+        var trade = trades.getValue(net.minecraft.resources.Identifier.withDefaultNamespace("toolsmith/5/emerald_enchanted_diamond_pickaxe"));
+        check(h, trade != null, "trade missing");
+        String json = net.minecraft.world.item.trading.VillagerTrade.CODEC
+                .encodeStart(access.createSerializationContext(com.mojang.serialization.JsonOps.INSTANCE), trade).getOrThrow().toString();
+        check(h, json.contains("minecraft:diamond\"") && !json.contains("enchant_with_levels"), "override not applied: " + json);
+        h.succeed();
+    }
+
+    @GameTest(maxTicks = 100)
+    public void curingGivesOneBundleAndNoDiscount(GameTestHelper h) {
+        ServerPlayer p = player(h, "Curer");
+        var v = h.spawn(net.minecraft.world.entity.EntityTypes.VILLAGER, new BlockPos(2, 2, 2));
+        v.onReputationEventFrom(net.minecraft.world.entity.ai.village.ReputationEventType.ZOMBIE_VILLAGER_CURED, p);
+        v.onReputationEventFrom(net.minecraft.world.entity.ai.village.ReputationEventType.ZOMBIE_VILLAGER_CURED, p);
+        int bundles = 0;
+        for (int i = 0; i < p.getInventory().getContainerSize(); i++)
+            if (p.getInventory().getItem(i).is(net.minecraft.world.item.Items.BUNDLE)) bundles += p.getInventory().getItem(i).getCount();
+        check(h, bundles == 1, "expected 1 bundle, got " + bundles);
+        check(h, v.getPlayerReputation(p) == 0, "cure gave reputation " + v.getPlayerReputation(p));
+        cleanup(h);
+        h.succeed();
+    }
+
+    @GameTest(maxTicks = 100)
+    public void boxedVillagerIsCrampedAndRefuses(GameTestHelper h) {
+        ServerPlayer p = player(h, "Trader");
+        BlockPos at = new BlockPos(3, 2, 3);
+        for (int dx = -1; dx <= 1; dx++) for (int dz = -1; dz <= 1; dz++) for (int dy = -1; dy <= 2; dy++)
+            if (dx != 0 || dz != 0 || dy == -1 || dy == 2) h.setBlock(at.offset(dx, dy, dz), net.minecraft.world.level.block.Blocks.STONE);
+        var v = h.spawn(net.minecraft.world.entity.EntityTypes.VILLAGER, at);
+        com.minceraft.villager.VillagerLife.updateContentment(v, h.getLevel());
+        check(h, com.minceraft.villager.VillagerLife.isCramped(v), "boxed villager not cramped");
+        com.minceraft.villager.VillagerLife.refuse(v, p);
+        check(h, v.getPassengers().size() >= 2, "no thought bubble: " + v.getPassengers().size());
+        com.minceraft.villager.VillagerLife.clearBubbles();
+        cleanup(h);
+        h.succeed();
+    }
+
+    @GameTest(maxTicks = 60)
+    public void golemsAreTougherAndVillagersResistMonsters(GameTestHelper h) {
+        var g = h.spawn(net.minecraft.world.entity.EntityTypes.IRON_GOLEM, new BlockPos(2, 2, 2));
+        check(h, g.getMaxHealth() == 150f && g.getHealth() == 150f, "golem health " + g.getHealth() + "/" + g.getMaxHealth());
+        var v = h.spawn(net.minecraft.world.entity.EntityTypes.VILLAGER, new BlockPos(5, 2, 5));
+        var z = h.spawn(net.minecraft.world.entity.EntityTypes.ZOMBIE, new BlockPos(6, 2, 6));
+        float hp = v.getHealth();
+        v.hurtServer(h.getLevel(), h.getLevel().damageSources().mobAttack(z), 10f);
+        check(h, Math.abs((hp - v.getHealth()) - 7f) < 0.01f, "villager took " + (hp - v.getHealth()));
         h.succeed();
     }
 }

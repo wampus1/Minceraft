@@ -87,9 +87,11 @@ Lava tubes, sinkholes/cenotes, honeycomb pockets, column forests, natural bridge
 - **Elytra**: no firework boost; campfires (20 blocks) and soul campfires (30) lift gliders; erupting geysers lift ~40.
 - **Cloud Boots**: air-walk near Cloud Blocks; air jet with 6 s cooldown.
 
-## 8. Enchantments and villagers ⏳
+## 8. Enchantments ⏳ and villagers ✅
 - Stat enchantments removed; behaviour ones kept. New: Parry, Lunge, Cleave, Timber, Echo-sense, Steady, Unearth, Ricochet, Tether, Pinning, Grapple, Lanternheart, Bracing, Stride, Wallkick, Sure-foot.
 - Trades keep a third to a half of the main material plus emeralds (e.g. diamond pickaxe = 1 diamond + 10 emeralds). No random enchantments.
 - Curing a villager: one-time Grateful Bundle, no discounts.
 - Cramped villagers (checked every 5 min) refuse trades, outline their reachable area in red particles and show a bed + workstation thought bubble.
 - Golems: 150 HP, wide attack (no friendly fire), slow regen; armorers walk over and repair them when adjacent (daytime).
+- Villagers take 30% less damage from monsters.
+- Trades whose result belongs to a later age (diamond/netherite gear, redstone components, enchanted gear) show sold out with an "Unlocks in the … Age" line and can't be used until that age. Enchanted books stay buyable.

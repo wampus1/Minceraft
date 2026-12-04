@@ -1,0 +1,16 @@
+{
+  "gives": {
+    "id": "minecraft:iron_axe"
+  },
+  "max_uses": 3,
+  "reputation_discount": 0.2,
+  "wants": {
+    "id": "minecraft:emerald",
+    "count": 1
+  },
+  "xp": 10,
+  "additional_wants": {
+    "id": "minecraft:iron_ingot",
+    "count": 1
+  }
+}
