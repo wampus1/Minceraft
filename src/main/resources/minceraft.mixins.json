@@ -2,6 +2,14 @@
   "required": true,
   "package": "com.minceraft.mixin",
   "compatibilityLevel": "JAVA_25",
-  "mixins": [],
-  "injectors": { "defaultRequire": 1 }
+  "mixins": [
+    "AnvilMenuMixin",
+    "CraftingMenuMixin",
+    "EntityPortalMixin",
+    "ItemCombinerMenuAccessor",
+    "SmithingMenuMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
 }

@@ -1,6 +1,7 @@
 package com.minceraft.data;
 
 import com.minceraft.Minceraft;
+import com.minceraft.age.AgeData;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import net.minecraft.resources.Identifier;
@@ -20,7 +21,8 @@ import java.util.UUID;
 public final class MinceraftState extends SavedData {
     public static final Codec<MinceraftState> CODEC = RecordCodecBuilder.create(i -> i.group(
             Codec.unboundedMap(Codec.STRING, PlayerRecord.CODEC).optionalFieldOf("players", Map.of()).forGetter(s -> s.players),
-            Codec.unboundedMap(Codec.STRING, ItemStack.CODEC.listOf()).optionalFieldOf("claims", Map.of()).forGetter(s -> s.claims)
+            Codec.unboundedMap(Codec.STRING, ItemStack.CODEC.listOf()).optionalFieldOf("claims", Map.of()).forGetter(s -> s.claims),
+            AgeData.CODEC.optionalFieldOf("ages", new AgeData()).forGetter(s -> s.ages)
     ).apply(i, MinceraftState::new));
 
     public static final SavedDataType<MinceraftState> TYPE = new SavedDataType<>(
@@ -29,13 +31,18 @@ public final class MinceraftState extends SavedData {
     private final Map<String, PlayerRecord> players;
     private final Map<String, List<ItemStack>> claims;
 
-    public MinceraftState() { this(Map.of(), Map.of()); }
+    private final AgeData ages;
 
-    private MinceraftState(Map<String, PlayerRecord> players, Map<String, List<ItemStack>> claims) {
+    public MinceraftState() { this(Map.of(), Map.of(), new AgeData()); }
+
+    private MinceraftState(Map<String, PlayerRecord> players, Map<String, List<ItemStack>> claims, AgeData ages) {
+        this.ages = ages;
         this.players = new HashMap<>(players);
         this.claims = new HashMap<>();
         claims.forEach((k, v) -> this.claims.put(k, new ArrayList<>(v)));
     }
+
+    public AgeData ages() { return ages; }
 
     public static MinceraftState get(MinecraftServer server) {
         return server.getDataStorage().computeIfAbsent(TYPE);

@@ -27,7 +27,33 @@ On first start the server writes `config/minceraft.json`; every number in it can
 An operator places it at spawn with `/minceraft statue` (or from the Operator Utilities creative tab). Right-click it to:
 - **Make a Heart Gift** once every 3 *active days* (a day you play 5+ minutes). The gift gives another player +2 max hearts. You can't use your own, and it fades when your next gift is ready.
 - **Give hearts** to a player standing at the statue (they must accept).
-- **Collect items** waiting for you (returned duel stakes and similar).
+- **See the current age and contribute** to the next one.
+- **Collect items** waiting for you. (They're also handed over automatically when you log in.)
+
+### Ages
+The whole server moves through **Iron → Diamond → Redstone → Dimensional → Enchanting → Netherite**.
+- **Iron Age:** no crafting diamond or netherite gear, no enchanting, no redstone components, no Nether or End.
+- **Diamond Age:** diamond gear can be crafted.
+- **Redstone Age:** redstone components can be placed.
+- **Dimensional Age:** portals work.
+- **Enchanting Age:** the enchanting table works and books can be applied at an anvil.
+- **Netherite Age:** netherite upgrades work.
+
+Gear you *find* or *trade for* always works; only crafting is locked. Before the Redstone Age, levers, buttons and pressure plates can still open doors.
+
+To advance, players bring resources to the statue. Nobody can give more than 15% of any one requirement
+(more when fewer than 7 people are playing), and you need at least a 4% overall share to get a cut of the
+payout when the next age starts. Boss items (Elder Eyes, the Warden Catalyst, the Boss Core) have no limit.
+
+| Leaving | Needs | Payout (split among contributors) |
+|---|---|---|
+| Iron | 128 raw iron, 128 coal, 128 logs, 32 diamonds, 2 Elder Eyes | 256 diamonds, 64 iron ingots, 128 logs |
+| Diamond | 228 redstone, 48 diamonds, 64 redstone-crafted items (max 16 per type), 4 Ominous Trial Keys, 1 Boss Core | 128 redstone blocks, 128 quartz, 32 diamonds, 64 iron ingots, + 1 Boss Key each |
+| Redstone | 4 Echo Shards, 1 Warden Catalyst | – |
+| Dimensional, Enchanting | not decided yet (operators use `/minceraft age set`) | – |
+
+Elder Guardians drop an **Elder Eye**, the Warden drops a **Warden Catalyst**, and ominous trial vaults have a 5% chance of a **Boss Key**.
+Costs and payouts can be edited in `config/minceraft.json`.
 
 ### Duels
 - `/duel <player>` – a fight where nobody loses hearts to each other. The loser drops to 1 HP instead of dying.
@@ -43,6 +69,9 @@ An operator places it at spawn with `/minceraft statue` (or from the Operator Ut
 | `/minceraft statue` | ops | Place a statue where you stand |
 | `/minceraft hearts <player> <n>` | ops | Set someone's max hearts |
 | `/minceraft resetgift <player>` | ops | Make someone's heart gift available |
+| `/minceraft age` | ops | Show the current age |
+| `/minceraft age set <age>` | ops | Jump to an age (clears progress, no payout) |
+| `/minceraft age advance` | ops | Finish the current age now, with payouts |
 | `/minceraft reload` | ops | Reload the config |
 
 ## Building

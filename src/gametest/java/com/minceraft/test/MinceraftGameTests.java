@@ -223,4 +223,58 @@ public class MinceraftGameTests {
             h.succeed();
         });
     }
+
+    @GameTest(maxTicks = 200)
+    public void ageProgressionFlow(GameTestHelper h) {
+        var server = h.getLevel().getServer();
+        ServerPlayer p = player(h, "builder");
+        com.minceraft.age.AgeManager.setAge(server, com.minceraft.age.Age.IRON);
+        var reqs = com.minceraft.age.AgeManager.requirements();
+        var rawIron = reqs.stream().filter(r -> r.id.equals("raw_iron")).findFirst().orElseThrow();
+
+        // Locked crafting
+        check(h, com.minceraft.age.AgeRules.isLockedResult(new ItemStack(net.minecraft.world.item.Items.DIAMOND_PICKAXE)), "diamond pickaxe should be locked in the Iron Age");
+        check(h, !com.minceraft.age.AgeRules.isLockedResult(new ItemStack(net.minecraft.world.item.Items.IRON_PICKAXE)), "iron pickaxe is fine");
+        check(h, !com.minceraft.age.AgeRules.isLockedResult(new ItemStack(net.minecraft.world.item.Items.DIAMOND_BLOCK)), "diamond blocks are not gear");
+        check(h, !p.canUsePortal(false), "portals are sealed in the Iron Age");
+
+        // Personal cap
+        int limit = com.minceraft.age.AgeManager.personalLimit(server, rawIron);
+        p.getInventory().add(new ItemStack(net.minecraft.world.item.Items.RAW_IRON, 64));
+        p.getInventory().add(new ItemStack(net.minecraft.world.item.Items.RAW_IRON, 64));
+        p.getInventory().add(new ItemStack(net.minecraft.world.item.Items.RAW_IRON, 64));
+        int taken = com.minceraft.age.AgeManager.contribute(p, rawIron);
+        check(h, taken == Math.min(128, limit), "should take up to the personal limit " + limit + ", took " + taken);
+
+        // Fill every other requirement except one diamond, then finish it to trigger the advance.
+        var data = MinceraftState.get(server).ages();
+        for (var r : reqs) {
+            if (!r.id.equals("raw_iron")) data.totals.put(r.id, r.count);
+            data.contributions.computeIfAbsent(p.getUUID().toString(), k -> new java.util.HashMap<>()).put(r.id, r.adventure ? 0 : r.count / 5);
+        }
+        data.totals.put("raw_iron", rawIron.count - 1);
+        data.contributions.get(p.getUUID().toString()).put("raw_iron", 0);
+        p.getInventory().clearContent();
+        p.getInventory().add(new ItemStack(net.minecraft.world.item.Items.RAW_IRON, 1));
+        com.minceraft.age.AgeManager.contribute(p, rawIron);
+
+        check(h, com.minceraft.age.AgeManager.current() == com.minceraft.age.Age.DIAMOND, "server should now be in the Diamond Age, was " + com.minceraft.age.AgeManager.current());
+        int diamonds = p.getInventory().countItem(net.minecraft.world.item.Items.DIAMOND);
+        check(h, diamonds > 0, "contributor should be paid diamonds");
+        check(h, !com.minceraft.age.AgeRules.isLockedResult(new ItemStack(net.minecraft.world.item.Items.DIAMOND_PICKAXE)), "diamond gear craftable in the Diamond Age");
+
+        com.minceraft.age.AgeManager.setAge(server, com.minceraft.age.Age.IRON);
+        cleanup(h);
+        h.succeed();
+    }
+
+    @GameTest
+    public void allMixinsApply(GameTestHelper h) {
+        for (String c : List.of("net.minecraft.world.inventory.CraftingMenu", "net.minecraft.world.inventory.AnvilMenu",
+                "net.minecraft.world.inventory.SmithingMenu", "net.minecraft.world.inventory.ItemCombinerMenu")) {
+            try { Class.forName(c, true, getClass().getClassLoader()); }
+            catch (Throwable t) { h.fail("mixin target failed to load: " + c + ": " + t); return; }
+        }
+        h.succeed();
+    }
 }

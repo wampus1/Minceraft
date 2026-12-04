@@ -69,7 +69,8 @@ public final class StatueMenu extends ButtonMenu {
         }
         set(TRANSFER, Icons.of(Items.DYE.pick(net.minecraft.world.item.DyeColor.RED), Msg.tr("statue.transfer").withStyle(ChatFormatting.LIGHT_PURPLE),
                 Msg.tr("statue.transfer.desc")));
-        set(AGE, Icons.of(Items.CLOCK, Msg.tr("statue.age").withStyle(ChatFormatting.AQUA), Msg.tr("statue.age.soon")));
+        set(AGE, Icons.of(Items.CLOCK, Msg.tr("statue.age").withStyle(ChatFormatting.AQUA),
+                Msg.tr("age.current", com.minceraft.age.AgeManager.name(com.minceraft.age.AgeManager.current())), Msg.tr("statue.age.desc")));
         int claims = state().claims(viewer.getUUID()).size();
         set(CLAIM, Icons.of(claims > 0 ? Items.CHEST : Items.BARREL, Msg.tr("statue.claim").withStyle(ChatFormatting.YELLOW),
                 Msg.tr("statue.claim.count", claims)));
@@ -102,6 +103,7 @@ public final class StatueMenu extends ButtonMenu {
                 case GIFT -> makeGift();
                 case TRANSFER -> { page = Page.TRANSFER; click(); }
                 case CLAIM -> claim();
+                case AGE -> com.minceraft.age.AgeMenu.open(viewer, statuePos);
                 default -> {}
             }
         } else {

@@ -21,6 +21,9 @@ public class Minceraft implements ModInitializer {
         ModItems.init();
         HeartManager.init();
         DuelManager.init();
+        com.minceraft.age.AgeManager.init();
+        com.minceraft.age.AgeRules.init();
+        com.minceraft.loot.BossDrops.init();
         ModCommands.init();
         LOG.info("Minceraft loaded");
     }

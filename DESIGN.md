@@ -12,11 +12,11 @@ All numbers are defaults; they live in `config/minceraft.json`.
 - Floor exception: killing a 3-heart player who struck you first (within a 30 s fight window) costs nothing.
 - Combat log: leaving within 15 s of PvP damage counts as a death.
 
-## 2. Statue of the Ages ✅ (ages page ⏳)
+## 2. Statue of the Ages ✅
 Op-placed block at spawn (`/minceraft statue`), unbreakable in survival. Right-click opens a chest-style menu:
 - **Heart Gift**: every 3 *active days* (calendar day with ≥5 min online) a player can make a Heart Gift item worth +2 max hearts. The maker can't use it; it can be traded; it fades once the maker's next gift is available.
 - **Give hearts**: offer 1 (left-click) or 2 (right-click) of your own max hearts to a player within 8 blocks of the statue; they accept in chat. Floor and cap enforced.
-- **Contribute to the next age** (§4) ⏳
+- **Contribute to the next age** (§4)
 - **Collect items**: duel stakes owed to offline players, age payouts.
 
 ## 3. Duels ✅
@@ -26,7 +26,7 @@ Op-placed block at spawn (`/minceraft statue`), unbreakable in survival. Right-c
 - Ends on defeat, forfeit, logout (= loss), 10 min (draw) or 100+ blocks apart (draw). Draws return stakes. If the winner is at the cap, wagered hearts go back to the loser.
 - Third parties hitting a duelist follow normal PvP rules.
 
-## 4. Ages ⏳
+## 4. Ages ✅ (boss fights ⏳)
 Server-wide progression: Iron → Diamond → Redstone → Dimensional → Enchanting → Netherite.
 
 | Age | Restrictions | Cost to leave | Payout pool |
@@ -40,9 +40,10 @@ Server-wide progression: Iron → Diamond → Redstone → Dimensional → Encha
 
 - Locked tiers are only **uncraftable**; gear obtained another way works fully.
 - Before the Enchanting age: enchanting table off, books can't be applied (librarians still sell them).
-- Redstone before its age: levers/buttons/plates may directly power doors, trapdoors, gates, bells; dust, torches, repeaters, comparators, observers, pistons, powered rails, dispensers, droppers, hoppers don't work.
+- Redstone before its age: levers/buttons/plates may directly power doors, trapdoors, gates, bells; dust, torches, repeaters, comparators, observers, pistons, powered/detector/activator rails, dispensers, droppers, hoppers and crafters **can't be placed** (implemented as a placement block, so world-generated contraptions such as trial chamber traps still work).
 - Contributions: each grind line weighs equally. Max 15% per player (or 100/active players % when fewer than 7 are active); under 4% gets no payout. Adventure items are exempt and credit everyone within 32 blocks of the kill.
-- Payouts are a shared pool split evenly among eligible contributors, claimed at the statue (offline players claim later).
+- Payouts are a shared pool split evenly among eligible contributors (remainder goes to the biggest contributors); offline players receive theirs automatically on their next login.
+- Elder Guardians drop an Elder Eye and the Warden a Warden Catalyst today; the boss reworks (§5) come later.
 - Redstone-crafted items accepted: repeater, redstone torch, piston, sticky piston, observer, dispenser, dropper, redstone lamp, note block, powered/detector/activator rail, target, compass, clock.
 - Boss Keys also drop from ominous vaults (5% per opening).
 

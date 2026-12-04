@@ -71,6 +71,28 @@ public final class ModCommands {
                             c.getSource().sendSuccess(() -> Msg.tr("admin.hearts_set", target.getDisplayName(), HeartManager.hearts(target)), true);
                             return 1;
                         }))))
+                .then(literal("age")
+                        .executes(c -> {
+                            var age = com.minceraft.age.AgeManager.current();
+                            c.getSource().sendSuccess(() -> Msg.tr("admin.age_is", com.minceraft.age.AgeManager.name(age)), false);
+                            return age.ordinal();
+                        })
+                        .then(literal("advance").executes(c -> {
+                            com.minceraft.age.AgeManager.advance(c.getSource().getServer());
+                            return 1;
+                        }))
+                        .then(literal("set").then(argument("age", com.mojang.brigadier.arguments.StringArgumentType.word())
+                                .suggests((ctx, b) -> net.minecraft.commands.SharedSuggestionProvider.suggest(
+                                        java.util.Arrays.stream(com.minceraft.age.Age.values()).map(a -> a.name().toLowerCase(java.util.Locale.ROOT)), b))
+                                .executes(c -> {
+                                    String name = com.mojang.brigadier.arguments.StringArgumentType.getString(c, "age");
+                                    com.minceraft.age.Age age;
+                                    try { age = com.minceraft.age.Age.valueOf(name.toUpperCase(java.util.Locale.ROOT)); }
+                                    catch (IllegalArgumentException e) { c.getSource().sendFailure(Msg.tr("admin.unknown_age", name)); return 0; }
+                                    com.minceraft.age.AgeManager.setAge(c.getSource().getServer(), age);
+                                    c.getSource().sendSuccess(() -> Msg.tr("admin.age_set", com.minceraft.age.AgeManager.name(age)), true);
+                                    return 1;
+                                }))))
                 .then(literal("resetgift").then(argument("player", EntityArgument.player()).executes(c -> {
                     ServerPlayer target = EntityArgument.getPlayer(c, "player");
                     MinceraftState state = MinceraftState.get(c.getSource().getServer());

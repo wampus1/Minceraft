@@ -19,6 +19,7 @@ public final class ModConfig {
     public Hearts hearts = new Hearts();
     public Duels duels = new Duels();
     public Statue statue = new Statue();
+    public Ages ages = new Ages();
 
     public static final class Hearts {
         public boolean keepInventory = true;
@@ -51,6 +52,46 @@ public final class ModConfig {
 
     public static final class Statue {
         public int interactRadius = 8;
+    }
+
+    public static final class Ages {
+        /** Max share of any grind requirement one player may contribute. */
+        public double maxShare = 0.15;
+        /** Below this overall share a player gets no payout. */
+        public double minShareForPayout = 0.04;
+        /** With fewer active players than this, the max share becomes 1 / active players. */
+        public int fullCapPlayers = 7;
+        public java.util.List<AgeDef> ages = com.minceraft.age.DefaultAges.create();
+    }
+
+    /** One age: what it costs to leave it and what everyone gets when it ends. */
+    public static final class AgeDef {
+        public String id;
+        public String name;
+        public java.util.List<Requirement> toAdvance = new java.util.ArrayList<>();
+        public java.util.List<Payout> payout = new java.util.ArrayList<>();
+    }
+
+    public static final class Requirement {
+        public String id;
+        /** Shown in the menu. */
+        public String icon;
+        /** Accepted item ids. */
+        public java.util.List<String> items = new java.util.ArrayList<>();
+        /** Or an item tag, e.g. "minecraft:logs". */
+        public String tag;
+        public int count;
+        /** Adventure items have no per-player limit and don't count toward payout share. */
+        public boolean adventure;
+        /** If above 0, at most this many of each accepted item type count. */
+        public int maxPerItem;
+    }
+
+    public static final class Payout {
+        public String item;
+        public int count;
+        /** Every player who has ever joined gets {@code count}, instead of splitting a pool among contributors. */
+        public boolean perPlayer;
     }
 
     public static ModConfig get() { return instance; }
