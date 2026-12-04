@@ -115,6 +115,9 @@ public final class ModCommands {
                                     String.format("%.1f", com.minceraft.cave.Disturbance.get(target))), true);
                             return 1;
                         }))))
+                .then(literal("boonpillar")
+                        .executes(c -> boonPillar(c.getSource(), c.getSource().getPlayerOrException()))
+                        .then(argument("player", EntityArgument.player()).executes(c -> boonPillar(c.getSource(), EntityArgument.getPlayer(c, "player")))))
                 .then(literal("boons").then(argument("player", EntityArgument.player())
                         .executes(c -> showBoons(c.getSource(), EntityArgument.getPlayer(c, "player")))
                         .then(literal("clear").executes(c -> {
@@ -136,6 +139,12 @@ public final class ModCommands {
                                     if (!com.minceraft.boon.Boons.give(target, boon, nearest)) { c.getSource().sendFailure(Msg.tr("boon.no_shrine")); return 0; }
                                     return showBoons(c.getSource(), target);
                                 }))))));
+    }
+
+    private static int boonPillar(CommandSourceStack src, ServerPlayer target) {
+        if (!com.minceraft.boon.Boons.spawnPillarNear(target)) { src.sendFailure(Msg.tr("boon.no_room")); return 0; }
+        src.sendSuccess(() -> Msg.tr("boon.pillar_spawned", target.getDisplayName()), true);
+        return 1;
     }
 
     private static int showBoons(CommandSourceStack src, ServerPlayer target) {

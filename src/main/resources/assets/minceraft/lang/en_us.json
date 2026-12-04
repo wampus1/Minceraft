@@ -244,5 +244,7 @@
   "minceraft.vault.phase3": "The vault floor withers away!",
   "minceraft.vault.won": "Vault cleared",
   "minceraft.vault.leaving": "Returning to the surface in %s s",
-  "minceraft.age.locked.craft": "This can't be crafted until the %s"
+  "minceraft.age.locked.craft": "This can't be crafted until the %s",
+  "minceraft.boon.no_room": "No room for a boon pillar here (or every boon is maxed).",
+  "minceraft.boon.pillar_spawned": "Raised a boon pillar next to %s."
 }

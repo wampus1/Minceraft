@@ -149,7 +149,21 @@ public final class Boons {
         List<Boon> options = new ArrayList<>();
         for (String id : st.options) { Boon b = Boon.byId(id); if (b != null) options.add(b); }
         if (options.isEmpty()) { st.options.clear(); return; }
-        BoonPillar.raise(p, options);
+        BoonPillar.raise(p, options, false); // no room yet: tried again next second, silently
+    }
+
+    /** Ops: raise a pillar right next to {@code p} with fresh options (adds a pick). */
+    public static boolean spawnPillarNear(ServerPlayer p) {
+        BoonState st = state(p);
+        List<Boon> rolled = rollOptions(p, st);
+        if (rolled.isEmpty()) return false;
+        BoonPillar.remove(p.getUUID());
+        st.options.clear();
+        for (Boon b : rolled) st.options.add(b.id());
+        st.queued = Math.max(1, st.queued);
+        dirty(p.level().getServer());
+        ACTIVE.put(p.getUUID(), true);
+        return BoonPillar.raise(p, rolled, true);
     }
 
     private static List<Boon> rollOptions(ServerPlayer p, BoonState st) {

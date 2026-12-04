@@ -46,7 +46,7 @@ import java.util.UUID;
 public final class BoonPillar {
     public static final String TAG = "minceraft.boon_pillar";
     public static final String ORB_TAG = "minceraft.boon_orb";
-    static final int RISE_TICKS = 30;
+    static final int RISE_TICKS = 30, CHIME_TICKS = 160;
     private static final float HEIGHT = 2.2f;
     private static final Map<UUID, Pillar> PILLARS = new HashMap<>();
 
@@ -81,37 +81,45 @@ public final class BoonPillar {
         return p == null ? null : p.base;
     }
 
-    /** Raise a pillar near {@code p} with the given options. */
-    static void raise(ServerPlayer p, List<Boon> options) {
+    /**
+     * Raise a pillar near {@code p} with the given options. Returns false (silently) if there's no room for one
+     * nearby yet; the caller tries again later. {@code adjacent} puts it 2-4 blocks away (ops command).
+     */
+    static boolean raise(ServerPlayer p, List<Boon> options, boolean adjacent) {
         remove(p.getUUID());
         ServerLevel level = (ServerLevel) p.level();
-        BlockPos spot = findSpot(level, p.blockPosition(), level.getRandom());
+        BlockPos spot = adjacent ? findSpot(level, p.blockPosition(), level.getRandom(), 2, 4, 2)
+                : findSpot(level, p.blockPosition(), level.getRandom(), ModConfig.get().shrine.pillarMinDistance, ModConfig.get().shrine.pillarMaxDistance, 3);
+        if (spot == null) return false;
         Pillar pillar = new Pillar(p.getUUID(), level, spot, options, level.getGameTime());
+        // registered before anything spawns: the load hook discards pillar entities it doesn't know about
+        PILLARS.put(p.getUUID(), pillar);
         Display.BlockDisplay column = EntityTypes.BLOCK_DISPLAY.create(level, EntitySpawnReason.TRIGGERED);
-        if (column == null) return;
+        if (column == null) { PILLARS.remove(p.getUUID()); return false; }
         column.setBlockState(Blocks.POLISHED_DEEPSLATE.defaultBlockState());
         column.setPos(pillar.center());
         // starts sunk into the floor, then rises (interpolated on the client)
         column.setTransformation(new Transformation(new Vector3f(-0.3f, -HEIGHT, -0.3f), null, new Vector3f(0.6f, HEIGHT, 0.6f), null));
         column.setViewRange(2f);
-        column.addTag(TAG);
-        level.addFreshEntity(column);
         pillar.column = column;
-        pillar.parts.add(column);
+        spawn(pillar, column);
         Display.BlockDisplay cap = EntityTypes.BLOCK_DISPLAY.create(level, EntitySpawnReason.TRIGGERED);
         if (cap != null) {
             cap.setBlockState(Blocks.CHISELED_DEEPSLATE.defaultBlockState());
             cap.setPos(pillar.center());
             cap.setTransformation(new Transformation(new Vector3f(-0.4f, -0.5f, -0.4f), null, new Vector3f(0.8f, 0.4f, 0.8f), null));
             cap.setViewRange(2f);
-            cap.addTag(TAG);
-            level.addFreshEntity(cap);
-            pillar.parts.add(cap);
+            spawn(pillar, cap);
         }
-        PILLARS.put(p.getUUID(), pillar);
         level.playSound(null, spot, SoundEvents.WARDEN_EMERGE, SoundSource.BLOCKS, 0.5f, 1.6f);
         p.sendOverlayMessage(Msg.tr("boon.pillar_rises").withStyle(ChatFormatting.AQUA));
-        chime(p, pillar);
+        return true;
+    }
+
+    private static void spawn(Pillar pillar, Entity e) {
+        e.addTag(TAG);
+        pillar.parts.add(e);
+        pillar.level.addFreshEntity(e);
     }
 
     private static void chime(ServerPlayer p, Pillar pillar) {
@@ -138,9 +146,7 @@ public final class BoonPillar {
                 icon.setTransformation(new Transformation(null, null, new Vector3f(0.9f, 0.9f, 0.9f), null));
                 icon.setPos(spot);
                 icon.setBrightnessOverride(new net.minecraft.util.Brightness(15, 15));
-                icon.addTag(TAG);
-                level.addFreshEntity(icon);
-                pillar.parts.add(icon);
+                spawn(pillar, icon);
             }
             Display.TextDisplay label = EntityTypes.TEXT_DISPLAY.create(level, EntitySpawnReason.TRIGGERED);
             if (label != null) {
@@ -149,9 +155,7 @@ public final class BoonPillar {
                 label.setTransformation(new Transformation(null, null, new Vector3f(0.5f, 0.5f, 0.5f), null));
                 label.setPos(spot.add(0, 0.45, 0));
                 label.setViewRange(0.5f);
-                label.addTag(TAG);
-                level.addFreshEntity(label);
-                pillar.parts.add(label);
+                spawn(pillar, label);
             }
             Interaction hit = EntityTypes.INTERACTION.create(level, EntitySpawnReason.TRIGGERED);
             if (hit != null) {
@@ -159,14 +163,14 @@ public final class BoonPillar {
                 hit.setHeight(0.6f);
                 hit.setResponse(true);
                 hit.setPos(spot.add(0, -0.3, 0));
-                hit.addTag(TAG);
                 hit.addTag(ORB_TAG);
-                level.addFreshEntity(hit);
-                pillar.parts.add(hit);
                 pillar.orbs.put(hit.getUUID(), b);
+                spawn(pillar, hit);
             }
         }
         level.playSound(null, pillar.base, SoundEvents.AMETHYST_BLOCK_CHIME, SoundSource.BLOCKS, 1.2f, 1.0f);
+        ServerPlayer owner = level.getServer().getPlayerList().getPlayer(pillar.owner);
+        if (owner != null) chime(owner, pillar);
     }
 
     static Component name(Boon b, int level) {
@@ -229,7 +233,7 @@ public final class BoonPillar {
             if (age % 6 == 0) {
                 for (Vec3 s : pillar.orbSpots) pillar.level.sendParticles(ParticleTypes.END_ROD, s.x, s.y, s.z, 1, 0.15, 0.15, 0.15, 0.005);
             }
-            if (age % 100 == 0) chime(owner, pillar);
+            if (age > RISE_TICKS + 2 && (age - RISE_TICKS - 2) % CHIME_TICKS == 0) chime(owner, pillar);
             if (age % 20 == 0) {
                 boolean near = owner.position().distanceToSqr(c) <= (double) cfg.pillarGlowRange * cfg.pillarGlowRange;
                 PrivateView.glow(owner, pillar.column, near);
@@ -300,12 +304,13 @@ public final class BoonPillar {
 
     // ---- placement ----
 
-    /** A floor spot 8-20 blocks away that can be walked to, preferring dark ones. Falls back to closer spots. */
-    static BlockPos findSpot(ServerLevel level, BlockPos start, RandomSource r) {
-        ModConfig.Shrine cfg = ModConfig.get().shrine;
+    /**
+     * A floor spot {@code minD}-{@code maxD} blocks away that can be walked to, preferring dark ones; falls back to the
+     * farthest spot at least {@code fallbackMin} away. Null if there's no room at all.
+     */
+    static BlockPos findSpot(ServerLevel level, BlockPos start, RandomSource r, int minD, int maxD, int fallbackMin) {
         BlockPos origin = groundAt(level, start);
-        if (origin == null) return start;
-        int maxD = cfg.pillarMaxDistance, minD = cfg.pillarMinDistance;
+        if (origin == null) return null;
         ArrayDeque<BlockPos> queue = new ArrayDeque<>();
         Set<BlockPos> seen = new HashSet<>();
         queue.add(origin);
@@ -320,7 +325,7 @@ public final class BoonPillar {
             if (d2 >= minD * minD && fits(level, cur)) {
                 double score = level.getMaxLocalRawBrightness(cur) + r.nextDouble() * 2;
                 if (score < bestScore) { bestScore = score; best = cur; }
-            } else if (d2 >= 9 && d2 > fallbackDist && fits(level, cur)) {
+            } else if (d2 >= fallbackMin * fallbackMin && d2 > fallbackDist && fits(level, cur)) {
                 fallback = cur;
                 fallbackDist = d2;
             }
@@ -333,12 +338,11 @@ public final class BoonPillar {
                 }
             }
         }
-        if (best != null) return best;
-        return fallback != null ? fallback : origin;
+        return best != null ? best : fallback;
     }
 
     private static BlockPos groundAt(ServerLevel level, BlockPos p) {
-        for (int dy = 0; dy >= -3; dy--) if (walkable(level, p.above(dy))) return p.above(dy);
+        for (int dy = 1; dy >= -3; dy--) if (walkable(level, p.above(dy))) return p.above(dy);
         return null;
     }
 
@@ -352,6 +356,7 @@ public final class BoonPillar {
     /** Room for the pillar: walkable plus a third block of headroom and a sturdy floor. */
     private static boolean fits(ServerLevel level, BlockPos p) {
         return walkable(level, p) && level.getBlockState(p.above(2)).getCollisionShape(level, p.above(2)).isEmpty()
-                && level.getBlockState(p.below()).isFaceSturdy(level, p.below(), Direction.UP);
+                && level.getBlockState(p.below()).isFaceSturdy(level, p.below(), Direction.UP)
+                && level.getEntities((Entity) null, new net.minecraft.world.phys.AABB(p), e -> e instanceof ServerPlayer).isEmpty();
     }
 }

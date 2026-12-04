@@ -77,7 +77,7 @@ Costs and payouts can be edited in `config/minceraft.json`.
 ### Caving: the Delver's Shrine
 - Craft a **Delver's Shrine** (4 Deep Shards around a lantern, with 4 polished deepslate) and place it under open sky at Y 63 or higher.
 - Fill its 16 slots with Deep Shards. While a player is in its area (within 400 blocks, 20+ blocks below it, with no sky), it burns one shard every 10 minutes (5 with glowstone in its modifier slot, 15 with redstone) and gives each of them a **boon**.
-- A **boon pillar** rises out of the floor 8-20 blocks from you, in a dark spot you can walk to, and chimes so you can find it. It glows through walls for you within 32 blocks. Look at an orb to read it and right-click to take it. Only you can take your pillar; extra picks wait their turn; if you walk 48 blocks away it rises again near you with the same choices.
+- A **boon pillar** rises out of the floor 8-20 blocks from you, in a dark spot you can walk to, and chimes so you can find it. It chimes every 8 seconds once it's up, and glows through walls for you within 32 blocks. If there's no room near you it waits until there is. Look at an orb to read it and right-click to take it. Only you can take your pillar; extra picks wait their turn; if you walk 48 blocks away it rises again near you with the same choices.
 - Boons: **Steady Hands** (less disturbance), **Greed** (more wave shards, more disturbance), **Lantern-bearer** (you glow), **Second Wind** (survive one lethal hit), **Prospector** (exposed ore is outlined), **Bulwark** (armor, knockback resistance), **Stoneskin** (absorption that refills), **Keen Ears** (waves come later, enhanced mobs glow), **Tough Hide** (less damage from enhanced mobs), **Fleet** (faster underground), **Sure Grip** (faster mining), **Iron Stomach** (food heals more), **Seasoned** (more XP from cave monsters), **Deep Lungs** (more air), **Bracing** (less cave-in damage, slower cracks). Taking one again upgrades it, up to III. At most 16 levels in total.
 - You're bound to the first shrine that gives you a boon. Boons only work in its area; leave and they go quiet until you come back. They're lost when you die, or when your shrine is broken or runs dry (empty when its next boon is due).
 
@@ -131,6 +131,7 @@ Stat enchantments (Protection, Sharpness, Efficiency, Unbreaking, Mending, Fortu
 | `/minceraft age advance` | ops | Finish the current age now, with payouts |
 | `/minceraft disturbance <player> [value]` | ops | Show or set disturbance |
 | `/minceraft boons <player> [clear\|give <boon>]` | ops | Show, clear or give boons |
+| `/minceraft boonpillar [player]` | ops | Raise a boon pillar next to you (or a player) with fresh choices |
 | `/minceraft reload` | ops | Reload the config |
 
 ## Building

@@ -1033,4 +1033,25 @@ public class MinceraftGameTests {
         check(h, reg.get(net.minecraft.resources.Identifier.fromNamespaceAndPath("minceraft", "cave_pass")).isPresent(), "missing cave_pass");
         h.succeed();
     }
+
+    @GameTest(maxTicks = 120)
+    public void boonPillarCommandRaisesStandingPillar(GameTestHelper h) {
+        var level = h.getLevel();
+        for (int x = 0; x < 9; x++) for (int z = 0; z < 9; z++) level.setBlockAndUpdate(h.absolutePos(new BlockPos(x, 0, z)), net.minecraft.world.level.block.Blocks.STONE.defaultBlockState());
+        ServerPlayer p = player(h, "pillarop");
+        p.teleportTo(h.absoluteVec(new net.minecraft.world.phys.Vec3(4.5, 1, 4.5)).x, h.absoluteVec(new net.minecraft.world.phys.Vec3(4.5, 1, 4.5)).y, h.absoluteVec(new net.minecraft.world.phys.Vec3(4.5, 1, 4.5)).z);
+        check(h, com.minceraft.boon.Boons.spawnPillarNear(p), "no pillar raised");
+        var base = com.minceraft.boon.BoonPillar.position(p.getUUID());
+        check(h, base != null && base.distSqr(p.blockPosition()) <= 25, "pillar not adjacent: " + base);
+        h.runAfterDelay(50, () -> {
+            check(h, com.minceraft.boon.BoonPillar.has(p.getUUID()), "pillar vanished");
+            var parts = level.getEntitiesOfClass(net.minecraft.world.entity.Entity.class, new net.minecraft.world.phys.AABB(base).inflate(3),
+                    e -> e.entityTags().contains(com.minceraft.boon.BoonPillar.ORB_TAG) && !e.isRemoved());
+            check(h, parts.size() == 3, "orbs: " + parts.size());
+            com.minceraft.boon.BoonPillar.remove(p.getUUID());
+            com.minceraft.boon.Boons.clearPlayer(p, com.minceraft.boon.Boons.state(p));
+            cleanup(h);
+            h.succeed();
+        });
+    }
 }
