@@ -8,6 +8,7 @@
     "AnvilMenuMixin",
     "BlockItemMixin",
     "CraftingMenuMixin",
+    "ElderGuardianMixin",
     "EntityFlagsAccessor",
     "EntityPortalMixin",
     "FireworkRocketItemMixin",
@@ -23,12 +24,16 @@
     "LivingEntityFrictionMixin",
     "MaceItemMixin",
     "MerchantOfferMixin",
+    "MobGoalsAccessor",
     "MobMixin",
     "PunchMixin",
     "ServerExplosionMixin",
     "ServerPlayerMerchantMixin",
     "SmithingMenuMixin",
-    "VillagerMixin"
+    "SonicBoomMixin",
+    "VillagerMixin",
+    "WardenMixin",
+    "WitherBossMixin"
   ],
   "injectors": {
     "defaultRequire": 1

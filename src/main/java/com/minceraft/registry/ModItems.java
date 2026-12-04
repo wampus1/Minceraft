@@ -48,6 +48,8 @@ public final class ModItems {
 
     public static final Item DELVERS_SHRINE = registerBlock(ModBlocks.SHRINE, new Item.Properties().rarity(Rarity.RARE));
 
+    public static final Item BOSS_VAULT_GATE = registerBlock(ModBlocks.BOSS_VAULT_GATE, new Item.Properties().rarity(Rarity.EPIC));
+
     private ModItems() {}
 
     private static ResourceKey<Item> key(String name) {
@@ -67,7 +69,7 @@ public final class ModItems {
     }
 
     public static void init() {
-        CreativeModeTabEvents.modifyOutputEvent(CreativeModeTabs.OP_BLOCKS).register(out -> out.accept(STATUE));
+        CreativeModeTabEvents.modifyOutputEvent(CreativeModeTabs.OP_BLOCKS).register(out -> { out.accept(STATUE); out.accept(BOSS_VAULT_GATE); });
         CreativeModeTabEvents.modifyOutputEvent(CreativeModeTabs.INGREDIENTS).register(out -> {
             out.accept(ELDER_EYE);
             out.accept(WARDEN_CATALYST);

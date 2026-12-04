@@ -42,6 +42,17 @@ public final class ModBlocks {
             BuiltInRegistries.BLOCK_ENTITY_TYPE, Identifier.fromNamespaceAndPath(Minceraft.MOD_ID, "delvers_shrine"),
             new BlockEntityType<>(com.minceraft.shrine.ShrineBlockEntity::new, java.util.Set.of(SHRINE)));
 
+    /** Boss vault building blocks: unbreakable. */
+    public static final Block VAULT_WALL = register("vault_wall", Block::new, BlockBehaviour.Properties.of()
+            .mapColor(MapColor.TERRACOTTA_GRAY).strength(-1.0f, 3600000.0f).sound(SoundType.TUFF_BRICKS).noLootTable());
+    public static final Block VAULT_FLOOR = register("vault_floor", Block::new, BlockBehaviour.Properties.of()
+            .mapColor(MapColor.TERRACOTTA_GRAY).strength(-1.0f, 3600000.0f).sound(SoundType.POLISHED_TUFF).noLootTable());
+    public static final Block VAULT_LAMP = register("vault_lamp", Block::new, BlockBehaviour.Properties.of()
+            .mapColor(MapColor.COLOR_ORANGE).strength(-1.0f, 3600000.0f).sound(SoundType.COPPER_BULB).lightLevel(s -> 15).noLootTable());
+    /** The sealed boss vault door in every trial chamber. */
+    public static final Block BOSS_VAULT_GATE = register("boss_vault_gate", com.minceraft.boss.VaultGateBlock::new, BlockBehaviour.Properties.of()
+            .mapColor(MapColor.TERRACOTTA_GRAY).strength(-1.0f, 3600000.0f).sound(SoundType.VAULT).lightLevel(s -> 8).noOcclusion().noLootTable());
+
     private ModBlocks() {}
 
     private static Block register(String name, Function<BlockBehaviour.Properties, Block> factory, BlockBehaviour.Properties props) {

@@ -872,4 +872,78 @@ public class MinceraftGameTests {
             h.succeed();
         });
     }
+
+    @GameTest
+    public void wardenIgnoresEnvironmentalDamage(GameTestHelper h) {
+        var w = h.spawn(net.minecraft.world.entity.EntityTypes.WARDEN, new BlockPos(2, 1, 2));
+        check(h, com.minceraft.boss.Bosses.controller(w) instanceof com.minceraft.boss.WardenBoss, "no warden controller");
+        float before = w.getHealth();
+        w.hurtServer(h.getLevel(), h.getLevel().damageSources().fallingStalactite(w), 20f);
+        w.hurtServer(h.getLevel(), h.getLevel().damageSources().lava(), 20f);
+        check(h, w.getHealth() == before, "took environmental damage: " + w.getHealth());
+        w.hurtServer(h.getLevel(), h.getLevel().damageSources().generic(), 5f);
+        check(h, w.getHealth() < before, "generic damage ignored");
+        check(h, w.getMaxHealth() >= 500, "health not boss-scaled: " + w.getMaxHealth());
+        w.discard();
+        h.succeed();
+    }
+
+    @GameTest
+    public void prismLaserBouncesOffWalls(GameTestHelper h) {
+        var level = h.getLevel();
+        for (int y = 1; y <= 3; y++) for (int z = 0; z <= 6; z++) {
+            level.setBlockAndUpdate(h.absolutePos(new BlockPos(0, y, z)), net.minecraft.world.level.block.Blocks.STONE.defaultBlockState());
+            level.setBlockAndUpdate(h.absolutePos(new BlockPos(6, y, z)), net.minecraft.world.level.block.Blocks.STONE.defaultBlockState());
+        }
+        var start = h.absoluteVec(new net.minecraft.world.phys.Vec3(3, 2.5, 1));
+        var path = com.minceraft.boss.ElderBoss.prismPath(level, start, new net.minecraft.world.phys.Vec3(1, 0, 0.3).normalize());
+        check(h, path.size() >= 4, "too few bounces: " + path.size());
+        check(h, path.get(2).x < path.get(1).x, "didn't reflect");
+        for (int y = 1; y <= 3; y++) for (int z = 0; z <= 6; z++) {
+            level.setBlockAndUpdate(h.absolutePos(new BlockPos(0, y, z)), net.minecraft.world.level.block.Blocks.AIR.defaultBlockState());
+            level.setBlockAndUpdate(h.absolutePos(new BlockPos(6, y, z)), net.minecraft.world.level.block.Blocks.AIR.defaultBlockState());
+        }
+        h.succeed();
+    }
+
+    @GameTest(maxTicks = 40)
+    public void vaultArenaBuildsAndSpawnsWither(GameTestHelper h) {
+        // the test server loads no datapack dimensions, so build the arena far out in the test level
+        var vault = h.getLevel().getServer().getLevel(com.minceraft.boss.VaultFights.VAULT);
+        if (vault == null) vault = h.getLevel();
+        int arena = 9000;
+        var f = com.minceraft.boss.VaultFights.start(vault, arena, BlockPos.ZERO, java.util.List.of());
+        BlockPos o = com.minceraft.boss.VaultArena.origin(arena);
+        check(h, vault.getBlockState(o).is(com.minceraft.registry.ModBlocks.VAULT_FLOOR), "no floor");
+        check(h, vault.getBlockState(o.offset(com.minceraft.boss.VaultArena.HALF + 1, 3, 0)).is(com.minceraft.registry.ModBlocks.VAULT_LAMP)
+                || vault.getBlockState(o.offset(com.minceraft.boss.VaultArena.HALF + 1, 5, 0)).is(com.minceraft.registry.ModBlocks.VAULT_WALL), "no wall");
+        check(h, f.boss() != null && f.boss().isAlive(), "no wither");
+        check(h, f.boss().getMaxHealth() >= 600, "wither health " + f.boss().getMaxHealth());
+        var boss = f.boss();
+        // with nobody inside, the fight ends and cleans up on the next tick
+        h.runAfterDelay(5, () -> {
+            check(h, com.minceraft.boss.VaultFights.fight(arena) == null, "empty fight not ended");
+            check(h, boss.isRemoved(), "wither not cleaned up");
+            h.succeed();
+        });
+    }
+
+    @GameTest
+    public void vaultDimensionJsonDecodes(GameTestHelper h) {
+        var ops = net.minecraft.resources.RegistryOps.create(com.mojang.serialization.JsonOps.INSTANCE, h.getLevel().registryAccess());
+        try (var a = getClass().getResourceAsStream("/data/minceraft/dimension_type/boss_vault.json");
+             var b = getClass().getResourceAsStream("/data/minceraft/dimension/boss_vault.json")) {
+            var type = com.google.gson.JsonParser.parseReader(new java.io.InputStreamReader(a));
+            var r1 = net.minecraft.world.level.dimension.DimensionType.DIRECT_CODEC.parse(ops, type);
+            check(h, r1.isSuccess(), "dimension type: " + r1);
+            var stem = com.google.gson.JsonParser.parseReader(new java.io.InputStreamReader(b)).getAsJsonObject();
+            var r2 = net.minecraft.world.level.chunk.ChunkGenerator.CODEC.parse(ops, stem.get("generator"));
+            check(h, r2.isSuccess(), "generator: " + r2);
+            check(h, h.getLevel().registryAccess().lookupOrThrow(net.minecraft.core.registries.Registries.DIMENSION_TYPE)
+                    .get(net.minecraft.resources.Identifier.fromNamespaceAndPath("minceraft", "boss_vault")).isPresent(), "type not registered");
+        } catch (java.io.IOException e) {
+            throw new RuntimeException(e);
+        }
+        h.succeed();
+    }
 }

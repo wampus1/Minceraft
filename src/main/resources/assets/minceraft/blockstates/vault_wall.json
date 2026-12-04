@@ -1,0 +1,7 @@
+{
+  "variants": {
+    "": {
+      "model": "minceraft:block/vault_wall"
+    }
+  }
+}

@@ -26,7 +26,7 @@ Op-placed block at spawn (`/minceraft statue`), unbreakable in survival. Right-c
 - Ends on defeat, forfeit, logout (= loss), 10 min (draw) or 100+ blocks apart (draw). Draws return stakes. If the winner is at the cap, wagered hearts go back to the loser.
 - Third parties hitting a duelist follow normal PvP rules.
 
-## 4. Ages ✅ (boss fights ⏳)
+## 4. Ages ✅
 Server-wide progression: Iron → Diamond → Redstone → Dimensional → Enchanting → Netherite.
 
 | Age | Restrictions | Cost to leave | Payout pool |
@@ -43,14 +43,19 @@ Server-wide progression: Iron → Diamond → Redstone → Dimensional → Encha
 - Redstone before its age: levers/buttons/plates may directly power doors, trapdoors, gates, bells; dust, torches, repeaters, comparators, observers, pistons, powered/detector/activator rails, dispensers, droppers, hoppers and crafters **can't be placed** (implemented as a placement block, so world-generated contraptions such as trial chamber traps still work).
 - Contributions: each grind line weighs equally. Max 15% per player (or 100/active players % when fewer than 7 are active); under 4% gets no payout. Adventure items are exempt and credit everyone within 32 blocks of the kill.
 - Payouts are a shared pool split evenly among eligible contributors (remainder goes to the biggest contributors); offline players receive theirs automatically on their next login.
-- Elder Guardians drop an Elder Eye and the Warden a Warden Catalyst today; the boss reworks (§5) come later.
+- Elder Guardians drop an Elder Eye and the Warden a Warden Catalyst; the vault Wither drops the Boss Core (§5).
 - Redstone-crafted items accepted: repeater, redstone torch, piston, sticky piston, observer, dispenser, dropper, redstone lamp, note block, powered/detector/activator rail, target, compass, clock.
 - Boss Keys also drop from ominous vaults (5% per opening).
 
-## 5. Bosses ⏳
+## 5. Bosses ✅
 - **Elder Guardian**: one per monument (central chamber), 400 HP (+50%/extra player), boss bar, dash, block-piercing laser (not monument blocks), wall-bouncing prismatic laser below 50%, Mining Fatigue II; summons guardians at 66%. Drops 1 Elder Eye.
 - **Warden**: 16 melee, 500 HP (+40%/extra player), boss bar, one per ancient city; telegraphed sonic boom, seismic slam rings, sculk eruptions, darkness pulses; aggro follows loudest vibration; immune to dripstone/anvils/suffocation/fall/lava; burrows to unreachable targets. Drops Warden Catalyst.
-- **Boss vault** (new trial-chamber room, opened by a Boss Key): bullet-hell Wither, 600 HP (+300/extra player), spiral/fan/ring/homing skull patterns, shield phase at 50%, arena hazards at 20%. Drops the Boss Core.
+- **Boss vault** (opened by a Boss Key): bullet-hell Wither, 600 HP (+300/extra player), spiral/fan/ring/homing skull patterns, shield phase at 50%, arena hazards at 20%. Drops the Boss Core.
+- Implementation notes:
+  - The vault is not carved into the trial chamber. Each chamber gets a sealed **Boss Vault Gate** (placed in its first room the first time a player walks in). Using a Boss Key on it takes everyone within 8 blocks into a closed 41×41 arena in a separate void dimension (`minceraft:boss_vault`, one arena per chamber at x = n·512). Players come back to the gate 15 s after a win; if everyone dies or leaves, the arena resets and the key is spent.
+  - Skulls are server-moved item displays (wither skeleton skulls) flying flat at chest height, so they're dodged by moving, not jumping. Blue glowing homing skulls can be shot down with arrows. Skulls chip away the tuff-brick cover pillars. Phase 2 (≤50%): the vanilla wither armor turns on (arrows bounce), it drops into melee reach and summons wither skeletons (max 4). Phase 3 (≤20%): the floor withers inward 3 blocks every 10 s (soul soil + wither roses) down to radius 8, and patterns overlap.
+  - Elder Guardian: the two wing elders are removed when they load, leaving the core-room one. Its lasers are telegraphed with particle lines; the normal laser breaks up to 3 non-monument blocks in its path.
+  - Warden: only one boss Warden per 160 blocks (extras despawn on load). The vanilla instant sonic boom is replaced by a 1.5 s telegraphed one, and darkness pulses every 30 s instead of 6 s.
 
 ## 6. Caving (worldgen ⏳)
 ### Ore

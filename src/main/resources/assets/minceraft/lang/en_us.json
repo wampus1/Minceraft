@@ -230,5 +230,18 @@
   "enchantment.minceraft.bracing": "Bracing",
   "enchantment.minceraft.stride": "Stride",
   "enchantment.minceraft.wallkick": "Wallkick",
-  "enchantment.minceraft.sure_foot": "Sure-foot"
+  "enchantment.minceraft.sure_foot": "Sure-foot",
+  "block.minceraft.vault_wall": "Vault Wall",
+  "block.minceraft.vault_floor": "Vault Floor",
+  "block.minceraft.vault_lamp": "Vault Lamp",
+  "block.minceraft.boss_vault_gate": "Boss Vault Gate",
+  "boss.elder.summon": "The Elder Guardian calls its guardians!",
+  "vault.needs_key": "Sealed. A Boss Key opens it.",
+  "vault.missing": "The boss vault dimension is missing.",
+  "vault.busy": "Someone is already fighting in this vault.",
+  "vault.title": "The Vault",
+  "vault.phase2": "The Wither's armor hardens! It descends...",
+  "vault.phase3": "The vault floor withers away!",
+  "vault.won": "Vault cleared",
+  "vault.leaving": "Returning to the surface in %s s"
 }
