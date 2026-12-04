@@ -152,5 +152,12 @@
   "minceraft.pot.not_seasoning": "%s isn't a seasoning.",
   "minceraft.pot.need_seasoning": "This meal needs %s seasonings.",
   "minceraft.pot.need_platter": "Put a platter in the pot's platter slot.",
-  "minceraft.meal.lore_line": "%s: %s (%s min)"
+  "minceraft.meal.lore_line": "%s: %s (%s min)",
+  "item.minceraft.deep_shard": "Deep Shard",
+  "minceraft.cave.wave": "Something is digging toward you... (wave %s)",
+  "minceraft.cave.wave_cleared": "Wave cleared! You found %s Deep Shards.",
+  "minceraft.cave.collapse_warning": "The cave groans. More mining could bring the roof down.",
+  "minceraft.cave.collapse": "The cave is collapsing! Get to the surface.",
+  "minceraft.cave.calm": "The caves have gone quiet.",
+  "minceraft.disturbance.show": "%s's disturbance: %s"
 }

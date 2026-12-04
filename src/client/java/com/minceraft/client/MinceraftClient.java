@@ -9,5 +9,7 @@ public class MinceraftClient implements ClientModInitializer {
     public void onInitializeClient() {
         // There's no hunger in Minceraft: food heals directly, so the food bar is hidden.
         HudElementRegistry.removeElement(VanillaHudElements.FOOD_BAR);
+        ClientConfig.load();
+        ClientDisturbance.init();
     }
 }

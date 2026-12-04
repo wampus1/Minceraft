@@ -67,3 +67,7 @@ save(recolor(vtex('block/white_wool'), 'aebfd6', 'ffffff'), 'block/cloud_block')
 save(recolor(vtex('item/iron_boots'), '6f93c4', 'ffffff'), 'item/cloud_boots')
 save(recolor(vtex('entity/equipment/humanoid/iron'), '6f93c4', 'ffffff'), 'entity/equipment/humanoid/cloud')
 print('ok')
+
+# Deep Shard: an echo shard in deep teal.
+save(recolor(vtex('item/echo_shard'), '0b2a33', '7af0e0'), 'item/deep_shard')
+print('ok')

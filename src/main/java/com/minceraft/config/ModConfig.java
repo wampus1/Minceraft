@@ -20,6 +20,28 @@ public final class ModConfig {
     public Duels duels = new Duels();
     public Statue statue = new Statue();
     public Ages ages = new Ages();
+    public Caving caving = new Caving();
+
+    public static final class Caving {
+        /** Below this Y, with no sky above, a player counts as underground. */
+        public int undergroundBelowY = 50;
+        /** Seconds under open sky that reset disturbance. */
+        public int surfaceResetSeconds = 10;
+        /** Players within this range of a mined ore share its disturbance. */
+        public int shareRadius = 48;
+        public double[] waveThresholds = {30, 70, 120};
+        public double collapseThreshold = 180;
+        public double tntMultiplier = 1.25;
+        public int waveBaseMobs = 10;
+        public int waveMobsPerStage = 4;
+        public int waveMobsPerExtraPlayer = 6;
+        public int waveMinDistance = 12;
+        public int waveMaxDistance = 40;
+        public int waveSpreadSeconds = 15;
+        public int waveBurrowMinutes = 5;
+        public int collapseRadius = 24;
+        public boolean collapseEnabled = true;
+    }
 
     public static final class Hearts {
         public boolean keepInventory = true;

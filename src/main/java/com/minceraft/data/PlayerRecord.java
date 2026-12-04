@@ -14,7 +14,9 @@ public final class PlayerRecord {
             Codec.STRING.optionalFieldOf("last_play_date", "").forGetter(r -> r.lastPlayDate),
             Codec.INT.optionalFieldOf("play_ticks_today", 0).forGetter(r -> r.playTicksToday),
             Codec.BOOL.optionalFieldOf("counted_today", false).forGetter(r -> r.countedToday),
-            Codec.LONG.optionalFieldOf("last_wear_death", 0L).forGetter(r -> r.lastWearDeath)
+            Codec.LONG.optionalFieldOf("last_wear_death", 0L).forGetter(r -> r.lastWearDeath),
+            Codec.DOUBLE.optionalFieldOf("disturbance", 0.0).forGetter(r -> r.disturbance),
+            Codec.INT.optionalFieldOf("waves_fired", 0).forGetter(r -> r.wavesFired)
     ).apply(i, PlayerRecord::new));
 
     public String name;
@@ -27,8 +29,12 @@ public final class PlayerRecord {
     public boolean countedToday;
     /** Overworld game time of the last death that wore down gear (0 = never). */
     public long lastWearDeath;
+    /** Underground disturbance, kept until the player returns to the surface. */
+    public double disturbance;
+    /** Bit i set = wave i already came this trip. */
+    public int wavesFired;
 
-    public PlayerRecord(String name, int maxHearts, int giftSerial, int activeDaysSinceGift, String lastPlayDate, int playTicksToday, boolean countedToday, long lastWearDeath) {
+    public PlayerRecord(String name, int maxHearts, int giftSerial, int activeDaysSinceGift, String lastPlayDate, int playTicksToday, boolean countedToday, long lastWearDeath, double disturbance, int wavesFired) {
         this.name = name;
         this.maxHearts = maxHearts;
         this.giftSerial = giftSerial;
@@ -37,10 +43,12 @@ public final class PlayerRecord {
         this.playTicksToday = playTicksToday;
         this.countedToday = countedToday;
         this.lastWearDeath = lastWearDeath;
+        this.disturbance = disturbance;
+        this.wavesFired = wavesFired;
     }
 
     public static PlayerRecord fresh(String name) {
-        return new PlayerRecord(name, ModConfig.get().hearts.startHearts, 0, -1, "", 0, false, 0L);
+        return new PlayerRecord(name, ModConfig.get().hearts.startHearts, 0, -1, "", 0, false, 0L, 0.0, 0);
     }
 
     public boolean giftReady() {

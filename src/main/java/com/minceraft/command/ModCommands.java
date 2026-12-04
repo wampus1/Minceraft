@@ -100,7 +100,21 @@ public final class ModCommands {
                     state.setDirty();
                     c.getSource().sendSuccess(() -> Msg.tr("admin.gift_reset", target.getDisplayName()), true);
                     return 1;
-                }))));
+                })))
+                .then(literal("disturbance").then(argument("player", EntityArgument.player())
+                        .executes(c -> {
+                            ServerPlayer target = EntityArgument.getPlayer(c, "player");
+                            c.getSource().sendSuccess(() -> Msg.tr("disturbance.show", target.getDisplayName(),
+                                    String.format("%.1f", com.minceraft.cave.Disturbance.get(target))), false);
+                            return 1;
+                        })
+                        .then(argument("value", IntegerArgumentType.integer(0, 1000)).executes(c -> {
+                            ServerPlayer target = EntityArgument.getPlayer(c, "player");
+                            com.minceraft.cave.Disturbance.set(target, IntegerArgumentType.getInteger(c, "value"));
+                            c.getSource().sendSuccess(() -> Msg.tr("disturbance.show", target.getDisplayName(),
+                                    String.format("%.1f", com.minceraft.cave.Disturbance.get(target))), true);
+                            return 1;
+                        })))));
     }
 
     private static int challenge(CommandSourceStack src, ServerPlayer target, int hearts, boolean items) throws com.mojang.brigadier.exceptions.CommandSyntaxException {

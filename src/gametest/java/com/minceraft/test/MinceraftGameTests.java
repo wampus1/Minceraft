@@ -276,7 +276,8 @@ public class MinceraftGameTests {
                 "net.minecraft.world.entity.npc.villager.Villager", "net.minecraft.world.entity.animal.golem.IronGolem",
                 "net.minecraft.world.item.trading.MerchantOffer", "net.minecraft.world.entity.LivingEntity",
                 "net.minecraft.world.item.ItemStack", "net.minecraft.world.food.FoodData", "net.minecraft.world.food.FoodProperties",
-                "net.minecraft.world.item.MaceItem", "net.minecraft.world.item.FireworkRocketItem", "net.minecraft.world.item.Item")) {
+                "net.minecraft.world.item.MaceItem", "net.minecraft.world.item.FireworkRocketItem", "net.minecraft.world.item.Item",
+                "net.minecraft.world.item.BlockItem", "net.minecraft.world.level.ServerExplosion")) {
             try { Class.forName(c, true, getClass().getClassLoader()); }
             catch (Throwable t) { h.fail("mixin target failed to load: " + c + ": " + t); return; }
         }
@@ -485,6 +486,89 @@ public class MinceraftGameTests {
         check(h, com.minceraft.survival.Gliding.heat(soul, 30) > 0 && com.minceraft.survival.Gliding.heat(soul, 31) == 0, "soul campfire range");
         check(h, com.minceraft.survival.Gliding.heat(camp.setValue(net.minecraft.world.level.block.CampfireBlock.LIT, false), 2) == 0, "unlit campfire lifts");
         h.getLevel().setBlockAndUpdate(fire, net.minecraft.world.level.block.Blocks.AIR.defaultBlockState());
+        h.succeed();
+    }
+
+    // ------------------------------------------------------------ disturbance
+
+    @GameTest
+    public void oreValuesScaleWithDepthExposureAndLight(GameTestHelper h) {
+        var level = h.getLevel();
+        var diamond = net.minecraft.world.level.block.Blocks.DEEPSLATE_DIAMOND_ORE.defaultBlockState();
+        check(h, com.minceraft.cave.Ores.baseValue(diamond) == 8, "diamond value");
+        check(h, com.minceraft.cave.Ores.baseValue(net.minecraft.world.level.block.Blocks.STONE.defaultBlockState()) == 0, "stone counted as ore");
+        check(h, com.minceraft.cave.Ores.baseValue(net.minecraft.world.level.block.Blocks.COAL_ORE.defaultBlockState()) == 1, "coal value");
+        // exposed (air around) in the test area, which is above Y 0: 8 x 1.0 x 1.0 x light
+        BlockPos at = h.absolutePos(new BlockPos(2, 2, 2));
+        level.setBlockAndUpdate(at, diamond);
+        double exposed = com.minceraft.cave.Ores.disturbance(level, at, diamond);
+        check(h, exposed > 4.7 && exposed <= 8.0, "exposed diamond " + exposed);
+        level.setBlockAndUpdate(at, net.minecraft.world.level.block.Blocks.AIR.defaultBlockState());
+        h.succeed();
+    }
+
+    @GameTest
+    public void placedBlocksAreTracked(GameTestHelper h) {
+        var level = h.getLevel();
+        BlockPos at = h.absolutePos(new BlockPos(3, 2, 3));
+        check(h, !com.minceraft.cave.PlacedBlocks.isPlaced(level, at), "fresh pos marked");
+        level.setBlockAndUpdate(at, net.minecraft.world.level.block.Blocks.STONE.defaultBlockState());
+        com.minceraft.cave.PlacedBlocks.mark(level, at);
+        check(h, com.minceraft.cave.PlacedBlocks.isPlaced(level, at), "not marked");
+        check(h, com.minceraft.cave.PlacedBlocks.anyPlacedNear(level, at.above(2), 3), "nearby placed not found");
+        check(h, !com.minceraft.cave.PlacedBlocks.anyPlacedNear(level, at.above(5), 3), "far placed found");
+        // a natural ceiling next to a placed block can't fall
+        BlockPos ceiling = at.above(3);
+        level.setBlockAndUpdate(ceiling, net.minecraft.world.level.block.Blocks.STONE.defaultBlockState());
+        check(h, !com.minceraft.cave.Collapse.canFall(level, ceiling), "ceiling near build can fall");
+        com.minceraft.cave.PlacedBlocks.forget(level, at);
+        check(h, !com.minceraft.cave.PlacedBlocks.isPlaced(level, at), "not forgotten");
+        level.setBlockAndUpdate(ceiling, net.minecraft.world.level.block.Blocks.AIR.defaultBlockState());
+        level.setBlockAndUpdate(at, net.minecraft.world.level.block.Blocks.AIR.defaultBlockState());
+        h.succeed();
+    }
+
+    @GameTest(maxTicks = 100)
+    public void wavesTriggerOncePerTripAndReset(GameTestHelper h) {
+        ServerPlayer p = player(h, "Delver");
+        var rec = com.minceraft.data.MinceraftState.get(h.getLevel().getServer()).player(p);
+        rec.disturbance = 0; rec.wavesFired = 0;
+        int before = com.minceraft.cave.Waves.active().size();
+        com.minceraft.cave.Disturbance.add(p, 35);
+        check(h, (rec.wavesFired & 1) == 1, "first wave not fired");
+        check(h, com.minceraft.cave.Waves.active().size() == before + 1, "wave not started");
+        var wave = com.minceraft.cave.Waves.active().get(com.minceraft.cave.Waves.active().size() - 1);
+        check(h, wave.stage == 1, "stage " + wave.stage);
+        com.minceraft.cave.Disturbance.add(p, 5);
+        check(h, com.minceraft.cave.Waves.active().size() == before + 1, "first wave fired twice");
+        check(h, com.minceraft.cave.Waves.waveSize(1, 1) == 14 && com.minceraft.cave.Waves.waveSize(3, 2) == 28, "wave sizes");
+        com.minceraft.cave.Disturbance.set(p, 0);
+        check(h, rec.wavesFired == 0 && rec.disturbance == 0, "reset failed");
+        com.minceraft.cave.Waves.active().remove(wave);
+        cleanup(h);
+        h.succeed();
+    }
+
+    @GameTest
+    public void waveSpotsAreSpreadOut(GameTestHelper h) {
+        var level = h.getLevel();
+        // build a flat 40x40 stone floor in a scratch area far from the test grid
+        BlockPos base = h.absolutePos(new BlockPos(0, 0, 0)).offset(0, 40, 0);
+        for (int x = -30; x <= 30; x++) for (int z = -30; z <= 30; z++) level.setBlockAndUpdate(base.offset(x, -1, z), net.minecraft.world.level.block.Blocks.STONE.defaultBlockState());
+        java.util.List<BlockPos> picked;
+        try {
+            var m = com.minceraft.cave.Waves.class.getDeclaredMethod("pickSpots", net.minecraft.server.level.ServerLevel.class, BlockPos.class, int.class, net.minecraft.util.RandomSource.class);
+            m.setAccessible(true);
+            @SuppressWarnings("unchecked") var r = (java.util.List<BlockPos>) m.invoke(null, level, base, 10, net.minecraft.util.RandomSource.create(1));
+            picked = r;
+        } catch (ReflectiveOperationException e) { h.fail(e.toString()); return; }
+        check(h, picked.size() >= 6, "only " + picked.size() + " spots");
+        for (BlockPos a : picked) {
+            double d = Math.sqrt(a.distSqr(base));
+            check(h, d >= 11 && d <= 41, "spot distance " + d);
+            for (BlockPos b : picked) if (a != b) check(h, a.distSqr(b) >= 36, "spots too close");
+        }
+        for (int x = -30; x <= 30; x++) for (int z = -30; z <= 30; z++) level.setBlockAndUpdate(base.offset(x, -1, z), net.minecraft.world.level.block.Blocks.AIR.defaultBlockState());
         h.succeed();
     }
 }

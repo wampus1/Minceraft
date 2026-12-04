@@ -37,6 +37,8 @@ public final class ModItems {
                             .rarity(tier == com.minceraft.survival.Durability.Tier.NETHERITE ? Rarity.RARE : Rarity.COMMON)));
         }
     }
+    /** Earned by clearing disturbance waves; fuels the Delver's Shrine. */
+    public static final Item DEEP_SHARD = register("deep_shard", Item::new, new Item.Properties().rarity(Rarity.UNCOMMON));
     public static final Item PLATTER = register("platter", Item::new, new Item.Properties().stacksTo(16));
     public static final Item COOKING_POT = registerBlock(ModBlocks.COOKING_POT, new Item.Properties());
     public static final Item MEAL = registerBlock(ModBlocks.MEAL, new Item.Properties().stacksTo(1).rarity(Rarity.UNCOMMON));
@@ -71,6 +73,7 @@ public final class ModItems {
             out.accept(BOSS_KEY);
             REPAIR_KITS.values().forEach(out::accept);
             out.accept(PLATTER);
+            out.accept(DEEP_SHARD);
         });
         CreativeModeTabEvents.modifyOutputEvent(CreativeModeTabs.FUNCTIONAL_BLOCKS).register(out -> out.accept(COOKING_POT));
         CreativeModeTabEvents.modifyOutputEvent(CreativeModeTabs.BUILDING_BLOCKS).register(out -> out.accept(CLOUD_BLOCK));

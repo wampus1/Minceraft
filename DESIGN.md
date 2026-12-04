@@ -59,7 +59,7 @@ Ore placed after carving: 60% of ore not touching air/water/lava is removed; an 
 ### Cave shapes and biomes
 Lava tubes, sinkholes/cenotes, honeycomb pockets, column forests, natural bridges, spiral shafts, terraced cascades, collapsed caverns; set pieces (giant geode chamber, waterfall cavern, ribcage cave). Biomes: Root Tangles, Flooded Grottos, Fossil Hollows, Fungal Depths, Magma Tubes, Crystal Caverns. Vanilla geysers (26.2) used as-is.
 
-### Disturbance
+### Disturbance ✅
 - Underground = no sky access and below Y 50. Only **mining natural ore** adds disturbance: ore value (coal/copper 1; iron/redstone/lapis 2; gold 3; emerald 5; diamond 8) × depth (1.0 at Y≥0 → 2.0 at Y −64) × exposure (exposed 1.0, buried 1.5) × light at the ore (1.0 dark → 0.6 at light 15). TNT ×1.25. Shared by players within 48 blocks. Player-placed ore ignored.
 - **No decay.** Resets only on reaching the surface (10 s with sky visible).
 - Thresholds: 30 / 70 / 120 → waves (each once per trip); 180 → collapse.

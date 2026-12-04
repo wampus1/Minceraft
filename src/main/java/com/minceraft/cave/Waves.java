@@ -1,0 +1,242 @@
+package com.minceraft.cave;
+
+import com.minceraft.config.ModConfig;
+import com.minceraft.registry.ModItems;
+import com.minceraft.util.Msg;
+import net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerEntityEvents;
+import net.minecraft.ChatFormatting;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.particles.BlockParticleOption;
+import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
+import net.minecraft.util.RandomSource;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntitySpawnReason;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.EntityTypes;
+import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.ai.attributes.AttributeInstance;
+import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.block.state.BlockState;
+
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.Iterator;
+import java.util.List;
+import java.util.Set;
+import java.util.UUID;
+
+/**
+ * Waves of monsters that dig up out of the cave floor around disturbed players. They always know where the
+ * nearest underground player is. Survivors burrow away after 5 minutes; clearing a wave pays Deep Shards.
+ */
+public final class Waves {
+    public static final String TAG = "minceraft.wave";
+    private static final int WARN_TICKS = 40;
+    private static final List<Wave> ACTIVE = new ArrayList<>();
+
+    static final class Pending {
+        final BlockPos floor;
+        final long emergeAt;
+        final EntityType<? extends Mob> type;
+        boolean warned;
+        Pending(BlockPos floor, long emergeAt, EntityType<? extends Mob> type) { this.floor = floor; this.emergeAt = emergeAt; this.type = type; }
+    }
+
+    public static final class Wave {
+        final ServerLevel level;
+        public final int stage;
+        final Set<UUID> participants;
+        final List<Pending> pending = new ArrayList<>();
+        public final Set<UUID> mobs = new HashSet<>();
+        final long endsAt;
+        Wave(ServerLevel level, int stage, Set<UUID> participants, long endsAt) {
+            this.level = level; this.stage = stage; this.participants = participants; this.endsAt = endsAt;
+        }
+        public int pendingCount() { return pending.size(); }
+    }
+
+    private Waves() {}
+
+    public static void init() {
+        ServerLivingEntityEvents.AFTER_DEATH.register((entity, source) -> {
+            if (!entity.entityTags().contains(TAG)) return;
+            for (Wave w : ACTIVE) w.mobs.remove(entity.getUUID());
+        });
+        ServerEntityEvents.ENTITY_LOAD.register((entity, level) -> {
+            if (entity.entityTags().contains(TAG) && ACTIVE.stream().noneMatch(w -> w.mobs.contains(entity.getUUID()))) entity.discard();
+        });
+    }
+
+    public static List<Wave> active() { return ACTIVE; }
+
+    public static int waveSize(int stage, int players) {
+        ModConfig.Caving c = ModConfig.get().caving;
+        return c.waveBaseMobs + c.waveMobsPerStage * stage + c.waveMobsPerExtraPlayer * Math.max(0, players - 1);
+    }
+
+    public static Wave start(ServerLevel level, ServerPlayer trigger, int stage) {
+        ModConfig.Caving c = ModConfig.get().caving;
+        List<ServerPlayer> group = Disturbance.undergroundNear(level, trigger.blockPosition(), c.shareRadius);
+        if (!group.contains(trigger)) group.add(trigger);
+        Set<UUID> ids = new HashSet<>();
+        for (ServerPlayer p : group) ids.add(p.getUUID());
+        long now = level.getGameTime();
+        Wave wave = new Wave(level, stage, ids, now + c.waveBurrowMinutes * 60L * 20L);
+        int size = waveSize(stage, group.size());
+        List<BlockPos> spots = pickSpots(level, trigger.blockPosition(), size, level.getRandom());
+        int spread = Math.max(1, c.waveSpreadSeconds * 20 - WARN_TICKS);
+        for (int i = 0; i < spots.size(); i++) {
+            long at = now + WARN_TICKS + (long) spread * i / Math.max(1, spots.size());
+            wave.pending.add(new Pending(spots.get(i), at, pickType(level.getRandom(), stage, trigger.getY())));
+        }
+        ACTIVE.add(wave);
+        for (ServerPlayer p : group) {
+            p.sendOverlayMessage(Msg.tr("cave.wave", stage).withStyle(ChatFormatting.DARK_RED));
+            level.playSound(null, p.blockPosition(), SoundEvents.WARDEN_DIG, SoundSource.HOSTILE, 1.0f, 0.6f);
+            Disturbance.shake(p, 0.6f);
+        }
+        return wave;
+    }
+
+    private static EntityType<? extends Mob> pickType(RandomSource r, int stage, double y) {
+        int roll = r.nextInt(100);
+        if (stage >= 2 && roll < 8) return EntityTypes.WITCH;
+        if (roll < 35) return y < 0 && stage >= 3 && r.nextBoolean() ? EntityTypes.HUSK : EntityTypes.ZOMBIE;
+        if (roll < 60) return stage >= 3 && r.nextInt(3) == 0 ? EntityTypes.STRAY : EntityTypes.SKELETON;
+        if (roll < 75) return EntityTypes.SPIDER;
+        if (roll < 88) return EntityTypes.CAVE_SPIDER;
+        return EntityTypes.CREEPER;
+    }
+
+    /** Floor spots 12-40 blocks away, at least 6 apart, with two blocks of headroom. */
+    static List<BlockPos> pickSpots(ServerLevel level, BlockPos center, int count, RandomSource r) {
+        ModConfig.Caving c = ModConfig.get().caving;
+        List<BlockPos> out = new ArrayList<>();
+        for (int attempt = 0; attempt < count * 25 && out.size() < count; attempt++) {
+            double a = r.nextDouble() * Math.PI * 2;
+            double d = c.waveMinDistance + r.nextDouble() * (c.waveMaxDistance - c.waveMinDistance);
+            int x = center.getX() + (int) Math.round(Math.cos(a) * d);
+            int z = center.getZ() + (int) Math.round(Math.sin(a) * d);
+            BlockPos found = null;
+            for (int dy = 0; dy <= 10 && found == null; dy++) {
+                for (int sign : new int[]{1, -1}) {
+                    BlockPos p = new BlockPos(x, center.getY() + dy * sign, z);
+                    if (standable(level, p)) { found = p; break; }
+                }
+            }
+            if (found == null) continue;
+            boolean apart = true;
+            for (BlockPos o : out) if (o.distSqr(found) < 36) { apart = false; break; }
+            if (apart) out.add(found);
+        }
+        return out;
+    }
+
+    static boolean standable(ServerLevel level, BlockPos p) {
+        if (!level.isLoaded(p)) return false;
+        BlockState below = level.getBlockState(p.below());
+        return below.isFaceSturdy(level, p.below(), net.minecraft.core.Direction.UP)
+                && level.getBlockState(p).getCollisionShape(level, p).isEmpty() && level.getFluidState(p).isEmpty()
+                && level.getBlockState(p.above()).getCollisionShape(level, p.above()).isEmpty();
+    }
+
+    public static void tick(MinecraftServer server) {
+        if (ACTIVE.isEmpty()) return;
+        Iterator<Wave> it = ACTIVE.iterator();
+        while (it.hasNext()) {
+            Wave w = it.next();
+            long now = w.level.getGameTime();
+            Iterator<Pending> pi = w.pending.iterator();
+            while (pi.hasNext()) {
+                Pending p = pi.next();
+                BlockState floor = w.level.getBlockState(p.floor.below());
+                if (now >= p.emergeAt - WARN_TICKS && now < p.emergeAt) {
+                    if (!p.warned) {
+                        p.warned = true;
+                        w.level.playSound(null, p.floor, floor.getSoundType().getBreakSound(), SoundSource.HOSTILE, 1.0f, 0.5f);
+                    }
+                    if (now % 5 == 0) {
+                        w.level.sendParticles(new BlockParticleOption(ParticleTypes.BLOCK, floor), p.floor.getX() + 0.5, p.floor.getY() + 0.05,
+                                p.floor.getZ() + 0.5, 6, 0.35, 0.02, 0.35, 0.05);
+                    }
+                }
+                if (now >= p.emergeAt) {
+                    pi.remove();
+                    Mob mob = emerge(w.level, p, floor);
+                    if (mob != null) w.mobs.add(mob.getUUID());
+                }
+            }
+            if (now % 20 == 0) retarget(w);
+            if (w.pending.isEmpty() && w.mobs.isEmpty()) {
+                reward(w);
+                it.remove();
+            } else if (now >= w.endsAt) {
+                burrow(w);
+                it.remove();
+            }
+        }
+    }
+
+    private static Mob emerge(ServerLevel level, Pending p, BlockState floor) {
+        Mob mob = p.type.create(level, EntitySpawnReason.EVENT);
+        if (mob == null) return null;
+        mob.snapTo(p.floor.getX() + 0.5, p.floor.getY(), p.floor.getZ() + 0.5, level.getRandom().nextFloat() * 360f, 0f);
+        mob.finalizeSpawn(level, level.getCurrentDifficultyAt(p.floor), EntitySpawnReason.EVENT, null);
+        AttributeInstance follow = mob.getAttribute(Attributes.FOLLOW_RANGE);
+        if (follow != null && follow.getBaseValue() < 64) follow.setBaseValue(64);
+        mob.addTag(TAG);
+        mob.setPersistenceRequired();
+        level.addFreshEntity(mob);
+        level.sendParticles(new BlockParticleOption(ParticleTypes.BLOCK, floor), mob.getX(), mob.getY() + 0.2, mob.getZ(), 25, 0.4, 0.3, 0.4, 0.15);
+        level.playSound(null, p.floor, SoundEvents.WARDEN_DIG, SoundSource.HOSTILE, 0.8f, 1.3f);
+        return mob;
+    }
+
+    private static void retarget(Wave w) {
+        for (UUID id : w.mobs) {
+            Entity e = w.level.getEntity(id);
+            if (!(e instanceof Mob mob) || !mob.isAlive()) continue;
+            ServerPlayer best = null;
+            double bestD = 64 * 64;
+            for (ServerPlayer p : w.level.players()) {
+                if (!Disturbance.isUnderground(p) || p.isCreative()) continue;
+                double d = p.distanceToSqr(mob);
+                if (d < bestD) { bestD = d; best = p; }
+            }
+            if (best != null && mob.getTarget() != best) mob.setTarget(best);
+        }
+    }
+
+    private static void reward(Wave w) {
+        for (UUID id : w.participants) {
+            ServerPlayer p = w.level.getServer().getPlayerList().getPlayer(id);
+            if (p == null) continue;
+            Msg.give(p, new ItemStack(ModItems.DEEP_SHARD, w.stage));
+            Msg.good(p, "cave.wave_cleared", w.stage);
+            w.level.playSound(null, p.blockPosition(), SoundEvents.AMETHYST_BLOCK_RESONATE, SoundSource.PLAYERS, 1f, 1.2f);
+        }
+    }
+
+    private static void burrow(Wave w) {
+        for (UUID id : w.mobs) {
+            Entity e = w.level.getEntity(id);
+            if (e == null) continue;
+            BlockState floor = w.level.getBlockState(e.blockPosition().below());
+            w.level.sendParticles(new BlockParticleOption(ParticleTypes.BLOCK, floor), e.getX(), e.getY() + 0.2, e.getZ(), 20, 0.4, 0.3, 0.4, 0.1);
+            w.level.playSound(null, e.blockPosition(), SoundEvents.WARDEN_DIG, SoundSource.HOSTILE, 0.6f, 1.5f);
+            e.discard();
+        }
+    }
+
+    public static void clear() {
+        for (Wave w : ACTIVE) for (UUID id : w.mobs) { Entity e = w.level.getEntity(id); if (e != null) e.discard(); }
+        ACTIVE.clear();
+    }
+}

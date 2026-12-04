@@ -55,6 +55,15 @@ payout when the next age starts. Boss items (Elder Eyes, the Warden Catalyst, th
 Elder Guardians drop an **Elder Eye**, the Warden drops a **Warden Catalyst**, and ominous trial vaults have a 5% chance of a **Boss Key**.
 Costs and payouts can be edited in `config/minceraft.json`.
 
+### Caving: disturbance
+- Underground (below Y 50 with no sky), **mining ore makes noise**. Rarer, deeper, buried and darker ore is louder; blasting it with TNT is louder still. Nearby underground players share it. Player-placed ore makes none.
+- Disturbance **never fades** while you're down there. Stand under open sky for 10 seconds to reset it.
+- A gauge sits where the hunger bar was, with marks at **30 / 70 / 120** (waves) and full at **180** (cave-ins).
+- **Waves:** monsters dig up out of the floor 12–40 blocks away over about 15 seconds. Cracking ground and a dig sound warn you first. They always know where the nearest underground player is. A wave is 10 + 4 per stage, +6 per extra player. Clear it to earn 1/2/3 **Deep Shards**; survivors burrow away after 5 minutes.
+- **Cave-ins** at 180: natural ceiling blocks crack, then fall and mostly shatter (2–4 damage). They get faster the longer you stay. Your builds are safe: player-placed blocks and anything within 3 blocks of them never fall, and neither does the roof of a 1-wide tunnel you're standing in.
+- The camera shakes during waves and cave-ins. Turn it off with `cameraShake` in `config/minceraft-client.json`.
+- `/minceraft disturbance <player> [value]` shows or sets disturbance (ops).
+
 ### Survival
 - **Gear doesn't wear out from use.** Each death costs every damageable item one durability point instead. Wood has 1 point; stone, copper and gold 2; iron 3; diamond 4; netherite 5. Dying again within 20 minutes costs nothing.
 - At 0 points an item is **broken**, not destroyed: no stats and can't be used until you fix it with its tier's **Repair Kit** at an anvil (1 level). Kits are 2 of the material + 1 string (netherite: 1 ingot + 1 string). Raw materials no longer repair gear in an anvil.
