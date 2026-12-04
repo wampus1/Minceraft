@@ -1,0 +1,13 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "equipment",
+  "ingredients": [
+    "minecraft:diamond",
+    "minecraft:diamond",
+    "minecraft:string"
+  ],
+  "result": {
+    "count": 1,
+    "id": "minceraft:diamond_repair_kit"
+  }
+}

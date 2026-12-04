@@ -13,7 +13,8 @@ public final class PlayerRecord {
             Codec.INT.optionalFieldOf("active_days_since_gift", -1).forGetter(r -> r.activeDaysSinceGift),
             Codec.STRING.optionalFieldOf("last_play_date", "").forGetter(r -> r.lastPlayDate),
             Codec.INT.optionalFieldOf("play_ticks_today", 0).forGetter(r -> r.playTicksToday),
-            Codec.BOOL.optionalFieldOf("counted_today", false).forGetter(r -> r.countedToday)
+            Codec.BOOL.optionalFieldOf("counted_today", false).forGetter(r -> r.countedToday),
+            Codec.LONG.optionalFieldOf("last_wear_death", 0L).forGetter(r -> r.lastWearDeath)
     ).apply(i, PlayerRecord::new));
 
     public String name;
@@ -24,8 +25,10 @@ public final class PlayerRecord {
     public String lastPlayDate;
     public int playTicksToday;
     public boolean countedToday;
+    /** Overworld game time of the last death that wore down gear (0 = never). */
+    public long lastWearDeath;
 
-    public PlayerRecord(String name, int maxHearts, int giftSerial, int activeDaysSinceGift, String lastPlayDate, int playTicksToday, boolean countedToday) {
+    public PlayerRecord(String name, int maxHearts, int giftSerial, int activeDaysSinceGift, String lastPlayDate, int playTicksToday, boolean countedToday, long lastWearDeath) {
         this.name = name;
         this.maxHearts = maxHearts;
         this.giftSerial = giftSerial;
@@ -33,10 +36,11 @@ public final class PlayerRecord {
         this.lastPlayDate = lastPlayDate;
         this.playTicksToday = playTicksToday;
         this.countedToday = countedToday;
+        this.lastWearDeath = lastWearDeath;
     }
 
     public static PlayerRecord fresh(String name) {
-        return new PlayerRecord(name, ModConfig.get().hearts.startHearts, 0, -1, "", 0, false);
+        return new PlayerRecord(name, ModConfig.get().hearts.startHearts, 0, -1, "", 0, false, 0L);
     }
 
     public boolean giftReady() {

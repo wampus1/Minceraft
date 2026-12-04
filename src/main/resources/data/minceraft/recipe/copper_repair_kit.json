@@ -1,0 +1,13 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "equipment",
+  "ingredients": [
+    "minecraft:copper_ingot",
+    "minecraft:copper_ingot",
+    "minecraft:string"
+  ],
+  "result": {
+    "count": 1,
+    "id": "minceraft:copper_repair_kit"
+  }
+}

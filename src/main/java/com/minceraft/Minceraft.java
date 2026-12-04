@@ -25,6 +25,11 @@ public class Minceraft implements ModInitializer {
         com.minceraft.age.AgeRules.init();
         com.minceraft.loot.BossDrops.init();
         com.minceraft.villager.VillagerEvents.init();
+        com.minceraft.survival.CombatTweaks.init();
+        net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents.END_SERVER_TICK.register(server -> {
+            com.minceraft.survival.Gliding.tick(server);
+            com.minceraft.cloud.CloudBoots.tick(server);
+        });
         ModCommands.init();
         LOG.info("Minceraft loaded");
     }

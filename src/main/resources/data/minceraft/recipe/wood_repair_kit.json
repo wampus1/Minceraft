@@ -1,0 +1,13 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "equipment",
+  "ingredients": [
+    "#minecraft:planks",
+    "#minecraft:planks",
+    "minecraft:string"
+  ],
+  "result": {
+    "count": 1,
+    "id": "minceraft:wood_repair_kit"
+  }
+}

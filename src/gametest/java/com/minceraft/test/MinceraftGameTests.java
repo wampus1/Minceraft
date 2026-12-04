@@ -274,7 +274,9 @@ public class MinceraftGameTests {
         for (String c : List.of("net.minecraft.world.inventory.CraftingMenu", "net.minecraft.world.inventory.AnvilMenu",
                 "net.minecraft.world.inventory.SmithingMenu", "net.minecraft.world.inventory.ItemCombinerMenu",
                 "net.minecraft.world.entity.npc.villager.Villager", "net.minecraft.world.entity.animal.golem.IronGolem",
-                "net.minecraft.world.item.trading.MerchantOffer", "net.minecraft.world.entity.LivingEntity")) {
+                "net.minecraft.world.item.trading.MerchantOffer", "net.minecraft.world.entity.LivingEntity",
+                "net.minecraft.world.item.ItemStack", "net.minecraft.world.food.FoodData", "net.minecraft.world.food.FoodProperties",
+                "net.minecraft.world.item.MaceItem", "net.minecraft.world.item.FireworkRocketItem", "net.minecraft.world.item.Item")) {
             try { Class.forName(c, true, getClass().getClassLoader()); }
             catch (Throwable t) { h.fail("mixin target failed to load: " + c + ": " + t); return; }
         }
@@ -368,6 +370,121 @@ public class MinceraftGameTests {
         float hp = v.getHealth();
         v.hurtServer(h.getLevel(), h.getLevel().damageSources().mobAttack(z), 10f);
         check(h, Math.abs((hp - v.getHealth()) - 7f) < 0.01f, "villager took " + (hp - v.getHealth()));
+        h.succeed();
+    }
+
+    // ------------------------------------------------------------ survival
+
+    @GameTest(maxTicks = 100)
+    public void deathsWearGearWithGraceWindow(GameTestHelper h) {
+        ServerPlayer p = player(h, "Wearer");
+        var pick = new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.DIAMOND_PICKAXE);
+        var sword = new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.WOODEN_SWORD);
+        p.getInventory().setItem(0, pick);
+        p.getInventory().setItem(1, sword);
+        com.minceraft.data.MinceraftState.get(h.getLevel().getServer()).player(p).lastWearDeath = 0;
+        com.minceraft.survival.Durability.onDeath(p);
+        check(h, com.minceraft.survival.Durability.pointsLeft(p.getInventory().getItem(0)) == 3, "pickaxe points " + com.minceraft.survival.Durability.pointsLeft(p.getInventory().getItem(0)));
+        check(h, com.minceraft.survival.Durability.isBroken(p.getInventory().getItem(1)), "wooden sword not broken");
+        check(h, !p.getInventory().getItem(1).isEmpty(), "broken item was destroyed");
+        com.minceraft.survival.Durability.onDeath(p);
+        check(h, com.minceraft.survival.Durability.pointsLeft(p.getInventory().getItem(0)) == 3, "grace window ignored");
+        com.minceraft.data.MinceraftState.get(h.getLevel().getServer()).player(p).lastWearDeath -= com.minceraft.survival.Durability.GRACE_TICKS;
+        com.minceraft.survival.Durability.onDeath(p);
+        check(h, com.minceraft.survival.Durability.pointsLeft(p.getInventory().getItem(0)) == 2, "second wear missing");
+        cleanup(h);
+        h.succeed();
+    }
+
+    @GameTest(maxTicks = 100)
+    public void noWearFromUseAndBrokenGearIsUseless(GameTestHelper h) {
+        ServerPlayer p = player(h, "User");
+        var pick = new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.DIAMOND_PICKAXE);
+        pick.hurtAndBreak(10, h.getLevel(), p, i -> {});
+        check(h, pick.getDamageValue() == 0, "use wore the item");
+        var stone = net.minecraft.world.level.block.Blocks.STONE.defaultBlockState();
+        check(h, pick.getDestroySpeed(stone) > 1f, "working pickaxe is slow");
+        com.minceraft.survival.Durability.setPointsLeft(pick, 0);
+        check(h, com.minceraft.survival.Durability.isBroken(pick), "not broken at 0 points");
+        check(h, pick.getDestroySpeed(stone) == 1f && !pick.isCorrectToolForDrops(stone), "broken pickaxe still mines");
+        var fixed = com.minceraft.survival.Durability.repaired(pick, new net.minecraft.world.item.ItemStack(com.minceraft.survival.Durability.Tier.DIAMOND.kit()));
+        check(h, !fixed.isEmpty() && fixed.getDamageValue() == 0, "diamond kit didn't repair");
+        check(h, com.minceraft.survival.Durability.repaired(pick, new net.minecraft.world.item.ItemStack(com.minceraft.survival.Durability.Tier.IRON.kit())).isEmpty(), "wrong kit repaired");
+        cleanup(h);
+        h.succeed();
+    }
+
+    @GameTest(maxTicks = 100)
+    public void foodHealsWithoutHunger(GameTestHelper h) {
+        ServerPlayer p = player(h, "Eater");
+        h.runAfterDelay(5, () -> {
+            p.getFoodData().tick(p);
+            check(h, p.getFoodData().getFoodLevel() == com.minceraft.survival.FoodRules.PINNED_FOOD, "food level not pinned: " + p.getFoodData().getFoodLevel());
+            p.setHealth(6f);
+            var steak = new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.COOKED_BEEF);
+            com.minceraft.survival.FoodRules.onEat(p, steak, steak.get(net.minecraft.core.component.DataComponents.FOOD));
+            check(h, p.getHealth() == 14f, "steak healed to " + p.getHealth());
+            check(h, com.minceraft.survival.FoodRules.eatTicks(steak) == 56, "steak eat ticks " + com.minceraft.survival.FoodRules.eatTicks(steak));
+            var berries = new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.SWEET_BERRIES);
+            com.minceraft.survival.FoodRules.onEat(p, berries, berries.get(net.minecraft.core.component.DataComponents.FOOD));
+            var regen = p.getEffect(net.minecraft.world.effect.MobEffects.REGENERATION);
+            check(h, regen != null && regen.getAmplifier() == 1, "berries gave no Regen II");
+            int t = com.minceraft.survival.FoodRules.eatTicks(berries);
+            check(h, t >= 10 && t <= 40, "berry eat ticks " + t);
+            cleanup(h);
+            h.succeed();
+        });
+    }
+
+    @GameTest(maxTicks = 100)
+    public void mealPlacedAndBittenPerFood(GameTestHelper h) {
+        ServerPlayer p = player(h, "Diner");
+        BlockPos rel = new BlockPos(2, 1, 2);
+        BlockPos abs = h.absolutePos(rel);
+        var level = h.getLevel();
+        level.setBlockAndUpdate(abs, com.minceraft.registry.ModBlocks.MEAL.defaultBlockState());
+        var stack = com.minceraft.meal.Meals.create(List.of(net.minecraft.world.item.Items.COOKED_BEEF,
+                net.minecraft.world.item.Items.COOKED_CHICKEN, net.minecraft.world.item.Items.BREAD));
+        com.minceraft.registry.ModBlocks.MEAL.setPlacedBy(level, abs, level.getBlockState(abs), p, stack);
+        var be = (com.minceraft.meal.MealBlockEntity) level.getBlockEntity(abs);
+        check(h, be != null && be.remaining().size() == 3, "meal foods not stored");
+        int displays = level.getEntitiesOfClass(net.minecraft.world.entity.Display.ItemDisplay.class, new net.minecraft.world.phys.AABB(abs).inflate(0.2)).size();
+        check(h, displays == 3, "displays " + displays);
+        // bite the chicken (index 1)
+        var spot = be.spot(1).add(abs.getX(), abs.getY(), abs.getZ());
+        var hit = new net.minecraft.world.phys.BlockHitResult(spot, net.minecraft.core.Direction.UP, abs, false);
+        level.getBlockState(abs).useWithoutItem(level, p, hit);
+        check(h, p.hasEffect(net.minecraft.world.effect.MobEffects.SPEED), "chicken bite gave no Speed");
+        check(h, !p.hasEffect(net.minecraft.world.effect.MobEffects.STRENGTH), "bit the wrong food");
+        check(h, be.remaining().size() == 2, "food not eaten");
+        level.getBlockState(abs).useWithoutItem(level, p, hit);
+        level.getBlockState(abs).useWithoutItem(level, p, hit);
+        check(h, level.getBlockState(abs).isAir(), "empty meal still there");
+        int left = level.getEntitiesOfClass(net.minecraft.world.entity.Display.ItemDisplay.class, new net.minecraft.world.phys.AABB(abs).inflate(0.2)).size();
+        check(h, left == 0, "displays left " + left);
+        cleanup(h);
+        h.succeed();
+    }
+
+    @GameTest
+    public void combatComponentTweaks(GameTestHelper h) {
+        check(h, new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.POTION).getMaxStackSize() == 6, "potions don't stack to 6");
+        var cd = new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.WIND_CHARGE).get(net.minecraft.core.component.DataComponents.USE_COOLDOWN);
+        check(h, cd != null && cd.seconds() == 5f, "wind charge cooldown " + cd);
+        h.succeed();
+    }
+
+    @GameTest
+    public void campfiresLiftGliders(GameTestHelper h) {
+        BlockPos fire = h.absolutePos(new BlockPos(1, 1, 1));
+        h.getLevel().setBlockAndUpdate(fire, net.minecraft.world.level.block.Blocks.CAMPFIRE.defaultBlockState());
+        check(h, com.minceraft.survival.Gliding.liftAt(h.getLevel(), fire.above(5)) > 0, "no lift at 5");
+        var camp = net.minecraft.world.level.block.Blocks.CAMPFIRE.defaultBlockState();
+        var soul = net.minecraft.world.level.block.Blocks.SOUL_CAMPFIRE.defaultBlockState();
+        check(h, com.minceraft.survival.Gliding.heat(camp, 20) > 0 && com.minceraft.survival.Gliding.heat(camp, 21) == 0, "campfire range");
+        check(h, com.minceraft.survival.Gliding.heat(soul, 30) > 0 && com.minceraft.survival.Gliding.heat(soul, 31) == 0, "soul campfire range");
+        check(h, com.minceraft.survival.Gliding.heat(camp.setValue(net.minecraft.world.level.block.CampfireBlock.LIT, false), 2) == 0, "unlit campfire lifts");
+        h.getLevel().setBlockAndUpdate(fire, net.minecraft.world.level.block.Blocks.AIR.defaultBlockState());
         h.succeed();
     }
 }

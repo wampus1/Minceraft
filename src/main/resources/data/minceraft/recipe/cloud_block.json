@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "building",
+  "key": {
+    "W": "minecraft:white_wool",
+    "P": "minecraft:phantom_membrane"
+  },
+  "pattern": [
+    "WWW",
+    "WPW",
+    "WWW"
+  ],
+  "result": {
+    "count": 8,
+    "id": "minceraft:cloud_block"
+  }
+}

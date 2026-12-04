@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "equipment",
+  "ingredients": [
+    "minecraft:netherite_ingot",
+    "minecraft:string"
+  ],
+  "result": {
+    "count": 1,
+    "id": "minceraft:netherite_repair_kit"
+  }
+}

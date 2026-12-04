@@ -106,6 +106,7 @@ public final class HeartManager {
 
     private static void onPlayerDeath(ServerPlayer victim, DamageSource source) {
         handleDeath(victim.level().getServer(), victim.getUUID(), resolveKiller(victim, source), false);
+        com.minceraft.survival.Durability.onDeath(victim);
     }
 
     private static void onDisconnect(ServerPlayer player, MinecraftServer server) {

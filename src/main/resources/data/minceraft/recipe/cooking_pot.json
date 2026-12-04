@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "I": "minecraft:iron_ingot",
+    "B": "minecraft:bowl",
+    "C": "minecraft:campfire"
+  },
+  "pattern": [
+    "I I",
+    "IBI",
+    "ICI"
+  ],
+  "result": {
+    "count": 1,
+    "id": "minceraft:cooking_pot"
+  }
+}

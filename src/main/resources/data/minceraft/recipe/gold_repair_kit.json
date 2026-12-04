@@ -1,0 +1,13 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "equipment",
+  "ingredients": [
+    "minecraft:gold_ingot",
+    "minecraft:gold_ingot",
+    "minecraft:string"
+  ],
+  "result": {
+    "count": 1,
+    "id": "minceraft:gold_repair_kit"
+  }
+}

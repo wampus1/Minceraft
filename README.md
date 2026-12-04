@@ -55,6 +55,15 @@ payout when the next age starts. Boss items (Elder Eyes, the Warden Catalyst, th
 Elder Guardians drop an **Elder Eye**, the Warden drops a **Warden Catalyst**, and ominous trial vaults have a 5% chance of a **Boss Key**.
 Costs and payouts can be edited in `config/minceraft.json`.
 
+### Survival
+- **Gear doesn't wear out from use.** Each death costs every damageable item one durability point instead. Wood has 1 point; stone, copper and gold 2; iron 3; diamond 4; netherite 5. Dying again within 20 minutes costs nothing.
+- At 0 points an item is **broken**, not destroyed: no stats and can't be used until you fix it with its tier's **Repair Kit** at an anvil (1 level). Kits are 2 of the material + 1 string (netherite: 1 ingot + 1 string). Raw materials no longer repair gear in an anvil.
+- **No hunger bar.** Food heals directly. Hearty food (steak, bread, cooked fish...) takes 1–4 s to eat and heals instantly; light food (berries, apples, carrots...) takes 0.5–2 s and gives Regeneration II.
+- **Meals:** craft a **Cooking Pot** (iron, bowl, campfire). Put in 3–6 different foods, one seasoning per food (sugar, cocoa beans, mushrooms, kelp or nether wart) and a **Platter** (3 smooth stone slabs). Place the meal and right-click a food to bite it: each food gives its own long effect (30 min to 3 h), shown in the meal's tooltip.
+- Wind charges have a 5 s cooldown. The mace's fall bonus is capped at +12. Potions stack to 6 and share a cooldown.
+- **Elytra:** fireworks don't boost. Glide over a lit campfire (20 blocks), soul campfire (30) or erupting geyser (40) to rise.
+- **Cloud Boots** (leather boots, cloud blocks, feathers, phantom membrane): jump in mid-air for an air jet (6 s cooldown). Within 8 blocks of a **Cloud Block** you can walk on air, leaving puffs of cloud. Hold sneak to drop.
+
 ### Villagers
 - Tool and armor trades cost part of the material plus fewer emeralds (diamond pickaxe = 1 diamond + 10 emeralds) and never come enchanted.
 - Trades for things your server hasn't unlocked yet (e.g. diamond gear in the Iron Age, redstone before the Redstone Age) appear grayed out with "Unlocks in the … Age" and can't be used until then.

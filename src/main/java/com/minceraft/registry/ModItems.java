@@ -29,6 +29,21 @@ public final class ModItems {
     /** Opens a trial chamber's boss vault. */
     public static final Item BOSS_KEY = register("boss_key", Item::new, new Item.Properties().rarity(Rarity.RARE));
 
+    public static final java.util.Map<com.minceraft.survival.Durability.Tier, Item> REPAIR_KITS = new java.util.EnumMap<>(com.minceraft.survival.Durability.Tier.class);
+    static {
+        for (var tier : com.minceraft.survival.Durability.Tier.values()) {
+            REPAIR_KITS.put(tier, register(tier.name().toLowerCase(java.util.Locale.ROOT) + "_repair_kit",
+                    p -> new com.minceraft.survival.RepairKitItem(tier, p), new Item.Properties().stacksTo(16)
+                            .rarity(tier == com.minceraft.survival.Durability.Tier.NETHERITE ? Rarity.RARE : Rarity.COMMON)));
+        }
+    }
+    public static final Item PLATTER = register("platter", Item::new, new Item.Properties().stacksTo(16));
+    public static final Item COOKING_POT = registerBlock(ModBlocks.COOKING_POT, new Item.Properties());
+    public static final Item MEAL = registerBlock(ModBlocks.MEAL, new Item.Properties().stacksTo(1).rarity(Rarity.UNCOMMON));
+    public static final Item CLOUD_BLOCK = registerBlock(ModBlocks.CLOUD_BLOCK, new Item.Properties());
+    public static final Item CLOUD_BOOTS = register("cloud_boots", Item::new, new Item.Properties()
+            .humanoidArmor(com.minceraft.cloud.CloudArmor.MATERIAL, net.minecraft.world.item.equipment.ArmorType.BOOTS).rarity(Rarity.RARE));
+
     private ModItems() {}
 
     private static ResourceKey<Item> key(String name) {
@@ -54,6 +69,11 @@ public final class ModItems {
             out.accept(WARDEN_CATALYST);
             out.accept(BOSS_CORE);
             out.accept(BOSS_KEY);
+            REPAIR_KITS.values().forEach(out::accept);
+            out.accept(PLATTER);
         });
+        CreativeModeTabEvents.modifyOutputEvent(CreativeModeTabs.FUNCTIONAL_BLOCKS).register(out -> out.accept(COOKING_POT));
+        CreativeModeTabEvents.modifyOutputEvent(CreativeModeTabs.BUILDING_BLOCKS).register(out -> out.accept(CLOUD_BLOCK));
+        CreativeModeTabEvents.modifyOutputEvent(CreativeModeTabs.COMBAT).register(out -> out.accept(CLOUD_BOOTS));
     }
 }

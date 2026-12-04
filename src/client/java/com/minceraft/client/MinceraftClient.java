@@ -1,8 +1,13 @@
 package com.minceraft.client;
 
 import net.fabricmc.api.ClientModInitializer;
+import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
+import net.fabricmc.fabric.api.client.rendering.v1.hud.VanillaHudElements;
 
 public class MinceraftClient implements ClientModInitializer {
     @Override
-    public void onInitializeClient() {}
+    public void onInitializeClient() {
+        // There's no hunger in Minceraft: food heals directly, so the food bar is hidden.
+        HudElementRegistry.removeElement(VanillaHudElements.FOOD_BAR);
+    }
 }

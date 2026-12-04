@@ -80,7 +80,7 @@ Lava tubes, sinkholes/cenotes, honeycomb pockets, column forests, natural bridge
 - **Boon pillar**: rises 8–20 blocks away on reachable floor (prefers dark), directional chime, glows. Three orbs; look to read, right-click to take. Owner-only; one pending pillar per player (extra picks queue); re-rises with the same options if you walk 48+ away.
 - Boons cap 16; duplicates upgrade I→III. Leaving the area suspends them; returning restores them. Cleared on death or when the shrine runs dry.
 
-## 7. Survival changes ⏳
+## 7. Survival changes ✅
 - **Durability**: no wear from use. Each death removes 1 point from every damageable item. Points: wood 1, stone 2, copper 2, gold 2, iron 3, diamond 4, netherite 5. At 0 the item is broken (no effect) until repaired with its tier's **repair kit** at an anvil. No loss within 20 min of the previous death.
 - **Food**: no hunger bar, no natural regen. Regen foods eat in 0.5–2 s and give Regen II; heart foods eat in 1–4 s and heal instantly. Meals from a Cooking Pot: 3–6 ingredients + 1 seasoning per ingredient + a platter; placed as a block showing each food; each bite eats one chosen ingredient and gives that ingredient's long, low-impact effect (30 min–3 h).
 - **Combat**: wind charge cooldown 5 s; mace smash bonus capped at +12; potions stack to 6 with shared cooldowns.
