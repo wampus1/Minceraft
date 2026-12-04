@@ -19,7 +19,7 @@ public final class DamageHooks {
                 damage *= com.minceraft.boon.Boons.enhancedDamageMultiplier(p);
             }
             // Bracing: less damage from cave-in blocks.
-            if (source.is(net.minecraft.world.damagesource.DamageTypes.FALLING_BLOCK)) damage *= com.minceraft.boon.Boons.collapseDamageMultiplier(p);
+            if (source.is(net.minecraft.world.damagesource.DamageTypes.FALLING_BLOCK)) damage *= com.minceraft.boon.Boons.collapseDamageMultiplier(p) * com.minceraft.enchant.Enchants.collapseMultiplier(p);
         }
         return damage;
     }

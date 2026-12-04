@@ -1,0 +1,25 @@
+{
+  "replace": true,
+  "values": [
+    "minecraft:silk_touch",
+    "minecraft:loyalty",
+    "minecraft:riptide",
+    "minecraft:channeling",
+    "minceraft:parry",
+    "minceraft:lunge",
+    "minceraft:cleave",
+    "minceraft:timber",
+    "minceraft:echo_sense",
+    "minceraft:steady",
+    "minceraft:unearth",
+    "minceraft:ricochet",
+    "minceraft:tether",
+    "minceraft:pinning",
+    "minceraft:grapple",
+    "minceraft:lanternheart",
+    "minceraft:bracing",
+    "minceraft:stride",
+    "minceraft:wallkick",
+    "minceraft:sure_foot"
+  ]
+}

@@ -66,7 +66,6 @@ public final class Boons {
     private static final Map<UUID, Light> LIGHTS = new HashMap<>();
     private static final Map<UUID, Set<Integer>> GLOWING = new HashMap<>();
     private static final Map<UUID, Map<BlockPos, Display.BlockDisplay>> PROSPECT = new HashMap<>();
-    private static final Map<Block, Boolean> ORE_CACHE = new IdentityHashMap<>();
     private static final int PROSPECT_LIMIT = 48;
 
     private record Light(ServerLevel level, BlockPos pos) {}
@@ -235,9 +234,13 @@ public final class Boons {
         for (ServerPlayer p : server.getPlayerList().getPlayers()) {
             long t = p.level().getGameTime() + (p.getUUID().hashCode() & 0xff);
             if (t % 20 == 0) update(p);
-            if (!ACTIVE.getOrDefault(p.getUUID(), false)) continue;
+            boolean active = ACTIVE.getOrDefault(p.getUUID(), false);
+            if (t % 4 == 0) {
+                int boon = active ? (int) Boon.LANTERN_BEARER.value(state(p).level(Boon.LANTERN_BEARER)) : 0;
+                light(p, Math.max(boon, com.minceraft.enchant.Enchants.lanternheart(p)));
+            }
+            if (!active) continue;
             BoonState st = state(p);
-            if (t % 4 == 0) light(p, st.level(Boon.LANTERN_BEARER));
             if (t % 10 == 0) keenEars(p, st.level(Boon.KEEN_EARS));
             if (t % 40 == 0) prospect(p, st.level(Boon.PROSPECTOR));
         }
@@ -289,7 +292,6 @@ public final class Boons {
         int skin = active ? st.level(Boon.STONESKIN) : 0;
         modifier(p, Attributes.MAX_ABSORPTION, id("stoneskin"), Boon.STONESKIN.value(skin), AttributeModifier.Operation.ADD_VALUE);
         if (skin == 0 && p.getAbsorptionAmount() > p.getMaxAbsorption()) p.setAbsorptionAmount(p.getMaxAbsorption());
-        if (!active || st.level(Boon.LANTERN_BEARER) == 0) removeLight(p);
         if (!active || st.level(Boon.PROSPECTOR) == 0) clearProspect(p);
         if (!active || st.level(Boon.KEEN_EARS) == 0) keenEars(p, 0);
     }
@@ -326,12 +328,11 @@ public final class Boons {
         if (extra > 0) ExperienceOrb.award(level, mob.position(), extra);
     }
 
-    // ---- Lantern-bearer ----
+    // ---- Lantern-bearer and Lanternheart: a light block that follows the player ----
 
-    private static void light(ServerPlayer p, int lvl) {
-        if (lvl == 0) { removeLight(p); return; }
+    private static void light(ServerPlayer p, int brightness) {
+        if (brightness <= 0 || p.isSpectator() || !p.isAlive()) { removeLight(p); return; }
         ServerLevel level = (ServerLevel) p.level();
-        int brightness = (int) Boon.LANTERN_BEARER.value(lvl);
         Light was = LIGHTS.get(p.getUUID());
         BlockPos old = was != null && was.level() == level ? was.pos() : null;
         BlockPos target = null;
@@ -385,41 +386,11 @@ public final class Boons {
 
     // ---- Prospector (exposed ore outlined, for this player only) ----
 
-    public static boolean isOre(BlockState s) {
-        return ORE_CACHE.computeIfAbsent(s.getBlock(), b -> Ores.baseValue(b.defaultBlockState()) > 0);
-    }
-
     private static void prospect(ServerPlayer p, int lvl) {
         if (lvl == 0) { clearProspect(p); return; }
         ServerLevel level = (ServerLevel) p.level();
         int r = (int) Boon.PROSPECTOR.value(lvl);
-        BlockPos c = p.blockPosition();
-        List<BlockPos> found = new ArrayList<>();
-        BlockPos.MutableBlockPos m = new BlockPos.MutableBlockPos();
-        for (int cx = (c.getX() - r) >> 4; cx <= (c.getX() + r) >> 4; cx++) {
-            for (int cz = (c.getZ() - r) >> 4; cz <= (c.getZ() + r) >> 4; cz++) {
-                LevelChunk chunk = level.getChunkSource().getChunkNow(cx, cz);
-                if (chunk == null) continue;
-                for (int sy = SectionPos.blockToSectionCoord(c.getY() - r); sy <= SectionPos.blockToSectionCoord(c.getY() + r); sy++) {
-                    int idx = level.getSectionIndexFromSectionY(sy);
-                    if (idx < 0 || idx >= chunk.getSectionsCount()) continue;
-                    LevelChunkSection section = chunk.getSection(idx);
-                    if (section.hasOnlyAir() || !section.maybeHas(Boons::isOre)) continue;
-                    for (int x = Math.max(cx << 4, c.getX() - r); x <= Math.min((cx << 4) + 15, c.getX() + r); x++) {
-                        for (int z = Math.max(cz << 4, c.getZ() - r); z <= Math.min((cz << 4) + 15, c.getZ() + r); z++) {
-                            for (int y = Math.max(sy << 4, c.getY() - r); y <= Math.min((sy << 4) + 15, c.getY() + r); y++) {
-                                BlockState s = section.getBlockState(x & 15, y & 15, z & 15);
-                                if (!isOre(s)) continue;
-                                m.set(x, y, z);
-                                if (m.distSqr(c) <= (double) r * r && exposed(level, m)) found.add(m.immutable());
-                            }
-                        }
-                    }
-                }
-            }
-        }
-        found.sort((a, b) -> Double.compare(a.distSqr(c), b.distSqr(c)));
-        if (found.size() > PROSPECT_LIMIT) found = found.subList(0, PROSPECT_LIMIT);
+        List<BlockPos> found = com.minceraft.cave.OreScan.exposedOres(level, p.blockPosition(), r, PROSPECT_LIMIT);
         Map<BlockPos, Display.BlockDisplay> shown = PROSPECT.computeIfAbsent(p.getUUID(), k -> new HashMap<>());
         Set<BlockPos> keep = new HashSet<>(found);
         List<Integer> gone = new ArrayList<>();
@@ -442,15 +413,6 @@ public final class Boons {
             PrivateView.spawn(p, d);
             shown.put(pos, d);
         }
-    }
-
-    private static boolean exposed(ServerLevel level, BlockPos pos) {
-        for (Direction d : Direction.values()) {
-            BlockPos n = pos.relative(d);
-            BlockState s = level.getBlockState(n);
-            if (s.isAir() || !s.getFluidState().isEmpty()) return true;
-        }
-        return false;
     }
 
     private static void clearProspect(ServerPlayer p) {

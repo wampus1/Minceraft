@@ -92,8 +92,28 @@ Lava tubes, sinkholes/cenotes, honeycomb pockets, column forests, natural bridge
 - **Elytra**: no firework boost; campfires (20 blocks) and soul campfires (30) lift gliders; erupting geysers lift ~40.
 - **Cloud Boots**: air-walk near Cloud Blocks; air jet with 6 s cooldown.
 
-## 8. Enchantments ⏳ and villagers ✅
-- Stat enchantments removed; behaviour ones kept. New: Parry, Lunge, Cleave, Timber, Echo-sense, Steady, Unearth, Ricochet, Tether, Pinning, Grapple, Lanternheart, Bracing, Stride, Wallkick, Sure-foot.
+## 8. Enchantments ✅ and villagers ✅
+- Stat enchantments removed (data overrides with no effect and nothing to apply to; stripped from carried items every 5 s, empty books become plain books). Kept: Silk Touch, Loyalty, Riptide, Channeling, Frost Walker, Soul Speed, curses. Mobs and trades never roll enchantments.
+- New (all level I, from the table, loot and librarians):
+
+| Item | Enchantment | Effect |
+|---|---|---|
+| Sword | Parry | Right-click: 0.3 s stance (3 s cooldown); a melee hit in it does nothing and staggers the attacker |
+| Sword | Lunge | Sneak + swing: dash ~4 blocks (8 s cooldown) |
+| Sword | Cleave | A hit chains to the nearest other enemy within 3 blocks for 60% |
+| Axe | Timber | Fells a whole natural tree (not while sneaking; ignores placed logs) |
+| Pickaxe | Echo-sense | Every 2 s, the 3 nearest exposed ores within 16 ring a bell from where they are (higher = rarer) |
+| Pickaxe | Steady | −20% disturbance from ore you mine |
+| Pickaxe | Unearth | 1% of overworld stone drops a small find (nuggets, coal, copper, flint, bone, amethyst, lapis, rarely emerald) |
+| Bow/Crossbow | Ricochet | Arrows bounce once off blocks (exclusive with Tether) |
+| Bow/Crossbow | Tether | An arrow hitting a block pulls you toward it |
+| Bow | Pinning | A hit roots the target for 1 s |
+| Fishing rod | Grapple | Reeling in a hook resting on a block pulls you to it |
+| Helmet | Lanternheart | You give off light 7 |
+| Chestplate | Bracing | +30% knockback resistance, −30% cave-in damage |
+| Leggings | Stride | Step up full blocks |
+| Boots | Wallkick | Jump off a wall in mid-air (3 kicks before landing) |
+| Boots | Sure-foot | No sliding on ice or slime; no dripstone damage |
 - Trades keep a third to a half of the main material plus emeralds (e.g. diamond pickaxe = 1 diamond + 10 emeralds). No random enchantments.
 - Curing a villager: one-time Grateful Bundle, no discounts.
 - Cramped villagers (checked every 5 min) refuse trades, outline their reachable area in red particles and show a bed + workstation thought bubble.

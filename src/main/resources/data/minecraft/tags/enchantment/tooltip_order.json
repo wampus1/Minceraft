@@ -1,0 +1,29 @@
+{
+  "replace": true,
+  "values": [
+    "minecraft:binding_curse",
+    "minecraft:vanishing_curse",
+    "minecraft:riptide",
+    "minecraft:channeling",
+    "minecraft:frost_walker",
+    "minecraft:silk_touch",
+    "minecraft:soul_speed",
+    "minecraft:loyalty",
+    "minceraft:parry",
+    "minceraft:lunge",
+    "minceraft:cleave",
+    "minceraft:timber",
+    "minceraft:echo_sense",
+    "minceraft:steady",
+    "minceraft:unearth",
+    "minceraft:ricochet",
+    "minceraft:tether",
+    "minceraft:pinning",
+    "minceraft:grapple",
+    "minceraft:lanternheart",
+    "minceraft:bracing",
+    "minceraft:stride",
+    "minceraft:wallkick",
+    "minceraft:sure_foot"
+  ]
+}

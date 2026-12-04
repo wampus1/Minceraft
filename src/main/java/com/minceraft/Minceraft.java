@@ -31,10 +31,12 @@ public class Minceraft implements ModInitializer {
         com.minceraft.cave.Waves.init();
         com.minceraft.mobs.EnhancedMobs.init();
         com.minceraft.boon.Boons.init();
+        com.minceraft.enchant.Enchants.init();
         net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> {
             com.minceraft.cave.Disturbance.forget(handler.player.getUUID());
             com.minceraft.cloud.CloudBoots.forget(handler.player.getUUID());
             com.minceraft.boon.Boons.forget(handler.player);
+            com.minceraft.enchant.Enchants.forget(handler.player.getUUID());
         });
         net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents.SERVER_STOPPING.register(server -> {
             com.minceraft.cave.Waves.clear();
@@ -50,6 +52,7 @@ public class Minceraft implements ModInitializer {
             com.minceraft.cave.Collapse.tick(server);
             com.minceraft.mobs.EnhancedMobs.tickServer(server);
             com.minceraft.boon.Boons.tick(server);
+            com.minceraft.enchant.Enchants.tick(server);
         });
         ModCommands.init();
         LOG.info("Minceraft loaded");

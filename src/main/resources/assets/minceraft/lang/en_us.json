@@ -214,5 +214,21 @@
   "boon.minceraft.deep_lungs": "Deep Lungs",
   "boon.minceraft.deep_lungs.desc": "%s more seconds of air",
   "boon.minceraft.bracing": "Bracing",
-  "boon.minceraft.bracing.desc": "%s%% less cave-in damage; cracks last longer"
+  "boon.minceraft.bracing.desc": "%s%% less cave-in damage; cracks last longer",
+  "enchantment.minceraft.parry": "Parry",
+  "enchantment.minceraft.lunge": "Lunge",
+  "enchantment.minceraft.cleave": "Cleave",
+  "enchantment.minceraft.timber": "Timber",
+  "enchantment.minceraft.echo_sense": "Echo-sense",
+  "enchantment.minceraft.steady": "Steady",
+  "enchantment.minceraft.unearth": "Unearth",
+  "enchantment.minceraft.ricochet": "Ricochet",
+  "enchantment.minceraft.tether": "Tether",
+  "enchantment.minceraft.pinning": "Pinning",
+  "enchantment.minceraft.grapple": "Grapple",
+  "enchantment.minceraft.lanternheart": "Lanternheart",
+  "enchantment.minceraft.bracing": "Bracing",
+  "enchantment.minceraft.stride": "Stride",
+  "enchantment.minceraft.wallkick": "Wallkick",
+  "enchantment.minceraft.sure_foot": "Sure-foot"
 }

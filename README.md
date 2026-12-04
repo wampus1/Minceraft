@@ -85,6 +85,15 @@ Costs and payouts can be edited in `config/minceraft.json`.
 - **Elytra:** fireworks don't boost. Glide over a lit campfire (20 blocks), soul campfire (30) or erupting geyser (40) to rise.
 - **Cloud Boots** (leather boots, cloud blocks, feathers, phantom membrane): jump in mid-air for an air jet (6 s cooldown). Within 8 blocks of a **Cloud Block** you can walk on air, leaving puffs of cloud. Hold sneak to drop.
 
+### Enchantments
+Stat enchantments (Protection, Sharpness, Efficiency, Unbreaking, Mending, Fortune and the rest) are gone; they vanish from items you carry. Silk Touch, Loyalty, Riptide, Channeling, Frost Walker, Soul Speed and the curses stay. The new ones come from the enchanting table (from the Enchanting Age), loot and librarians:
+- **Sword:** Parry (right-click to parry the next melee hit and stagger the attacker), Lunge (sneak and swing to dash forward), Cleave (hits chain to a second enemy).
+- **Axe:** Timber (fell whole trees; sneak to cut one log).
+- **Pickaxe:** Echo-sense (nearby exposed ore chimes from where it is), Steady (less disturbance), Unearth (stone sometimes drops a small find).
+- **Bow/crossbow:** Ricochet (arrows bounce once), Tether (pull yourself to where your arrow lands), Pinning (bow hits root the target for a second).
+- **Fishing rod:** Grapple (reel in a hook on a block to pull yourself to it).
+- **Armor:** Lanternheart (helmet, you glow), Bracing (chestplate, knockback and cave-in resistance), Stride (leggings, step up blocks), Wallkick (boots, jump off walls), Sure-foot (boots, no slipping on ice, no dripstone damage).
+
 ### Villagers
 - Tool and armor trades cost part of the material plus fewer emeralds (diamond pickaxe = 1 diamond + 10 emeralds) and never come enchanted.
 - Trades for things your server hasn't unlocked yet (e.g. diamond gear in the Iron Age, redstone before the Redstone Age) appear grayed out with "Unlocks in the … Age" and can't be used until then.

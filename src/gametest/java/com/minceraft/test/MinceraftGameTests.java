@@ -277,7 +277,9 @@ public class MinceraftGameTests {
                 "net.minecraft.world.item.trading.MerchantOffer", "net.minecraft.world.entity.LivingEntity",
                 "net.minecraft.world.item.ItemStack", "net.minecraft.world.food.FoodData", "net.minecraft.world.food.FoodProperties",
                 "net.minecraft.world.item.MaceItem", "net.minecraft.world.item.FireworkRocketItem", "net.minecraft.world.item.Item",
-                "net.minecraft.world.item.BlockItem", "net.minecraft.world.level.ServerExplosion", "net.minecraft.world.entity.Mob")) {
+                "net.minecraft.world.item.BlockItem", "net.minecraft.world.level.ServerExplosion", "net.minecraft.world.entity.Mob",
+                "net.minecraft.world.entity.projectile.FishingHook", "net.minecraft.world.entity.projectile.arrow.AbstractArrow",
+                "net.minecraft.server.network.ServerGamePacketListenerImpl", "net.minecraft.world.entity.Entity")) {
             try { Class.forName(c, true, getClass().getClassLoader()); }
             catch (Throwable t) { h.fail("mixin target failed to load: " + c + ": " + t); return; }
         }
@@ -754,5 +756,120 @@ public class MinceraftGameTests {
         check(h, st.total() == 0 && st.shrine.isEmpty(), "boons not cleared: " + st.levels);
         cleanup(h);
         h.succeed();
+    }
+
+    // ---- Enchantments ----
+
+    private static net.minecraft.world.item.ItemStack enchanted(GameTestHelper h, net.minecraft.world.item.Item item,
+            net.minecraft.resources.ResourceKey<net.minecraft.world.item.enchantment.Enchantment> key) {
+        var reg = h.getLevel().registryAccess().lookupOrThrow(net.minecraft.core.registries.Registries.ENCHANTMENT);
+        var s = new net.minecraft.world.item.ItemStack(item);
+        s.enchant(reg.getOrThrow(key), 1);
+        return s;
+    }
+
+    @GameTest
+    public void statEnchantmentsAreStripped(GameTestHelper h) {
+        var sword = enchanted(h, net.minecraft.world.item.Items.IRON_SWORD, net.minecraft.world.item.enchantment.Enchantments.SHARPNESS);
+        var reg = h.getLevel().registryAccess().lookupOrThrow(net.minecraft.core.registries.Registries.ENCHANTMENT);
+        sword.enchant(reg.getOrThrow(com.minceraft.enchant.Enchants.PARRY), 1);
+        var out = com.minceraft.enchant.Enchants.stripped(sword);
+        check(h, net.minecraft.world.item.enchantment.EnchantmentHelper.getItemEnchantmentLevel(reg.getOrThrow(net.minecraft.world.item.enchantment.Enchantments.SHARPNESS), out) == 0, "sharpness kept");
+        check(h, com.minceraft.enchant.Enchants.level(h.getLevel(), out, com.minceraft.enchant.Enchants.PARRY) == 1, "parry lost");
+        var book = new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.ENCHANTED_BOOK);
+        book.set(net.minecraft.core.component.DataComponents.STORED_ENCHANTMENTS, net.minecraft.world.item.enchantment.ItemEnchantments.EMPTY);
+        var m = new net.minecraft.world.item.enchantment.ItemEnchantments.Mutable(net.minecraft.world.item.enchantment.ItemEnchantments.EMPTY);
+        m.set(reg.getOrThrow(net.minecraft.world.item.enchantment.Enchantments.PROTECTION), 4);
+        book.set(net.minecraft.core.component.DataComponents.STORED_ENCHANTMENTS, m.toImmutable());
+        check(h, com.minceraft.enchant.Enchants.stripped(book).is(net.minecraft.world.item.Items.BOOK), "empty book not turned plain");
+        var keep = enchanted(h, net.minecraft.world.item.Items.IRON_PICKAXE, net.minecraft.world.item.enchantment.Enchantments.SILK_TOUCH);
+        check(h, com.minceraft.enchant.Enchants.stripped(keep) == keep, "silk touch stripped");
+        h.succeed();
+    }
+
+    @GameTest
+    public void enchantingTableOffersOnlyNewEnchantments(GameTestHelper h) {
+        var reg = h.getLevel().registryAccess().lookupOrThrow(net.minecraft.core.registries.Registries.ENCHANTMENT);
+        var tag = reg.getOrThrow(net.minecraft.tags.EnchantmentTags.IN_ENCHANTING_TABLE);
+        boolean sharp = false, parry = false, silk = false;
+        for (var e : tag) {
+            if (e.is(net.minecraft.world.item.enchantment.Enchantments.SHARPNESS)) sharp = true;
+            if (e.is(com.minceraft.enchant.Enchants.PARRY)) parry = true;
+            if (e.is(net.minecraft.world.item.enchantment.Enchantments.SILK_TOUCH)) silk = true;
+        }
+        check(h, !sharp && parry && silk, "table: sharpness=" + sharp + " parry=" + parry + " silk=" + silk);
+        var sharpness = reg.getOrThrow(net.minecraft.world.item.enchantment.Enchantments.SHARPNESS);
+        check(h, !sharpness.value().canEnchant(new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.DIAMOND_SWORD)), "sharpness still applies");
+        h.succeed();
+    }
+
+    @GameTest
+    public void parryBlocksMeleeHit(GameTestHelper h) {
+        ServerPlayer p = player(h, "parrier");
+        var sword = enchanted(h, net.minecraft.world.item.Items.IRON_SWORD, com.minceraft.enchant.Enchants.PARRY);
+        p.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, sword);
+        p.gameMode.useItem(p, h.getLevel(), sword, net.minecraft.world.InteractionHand.MAIN_HAND);
+        check(h, com.minceraft.enchant.Enchants.isParrying(p), "no parry stance");
+        var zombie = h.spawn(net.minecraft.world.entity.EntityTypes.ZOMBIE, new BlockPos(2, 1, 1));
+        p.hurtServer(h.getLevel(), h.getLevel().damageSources().mobAttack(zombie), 6f);
+        check(h, p.getHealth() == p.getMaxHealth(), "parried hit did damage: " + p.getHealth());
+        check(h, zombie.hasEffect(net.minecraft.world.effect.MobEffects.SLOWNESS), "attacker not staggered");
+        check(h, p.getCooldowns().isOnCooldown(sword), "no cooldown");
+        zombie.discard();
+        cleanup(h);
+        h.succeed();
+    }
+
+    @GameTest
+    public void timberFellsNaturalTree(GameTestHelper h) {
+        var level = h.getLevel();
+        BlockPos base = h.absolutePos(new BlockPos(3, 1, 3));
+        for (int y = 0; y < 4; y++) level.setBlockAndUpdate(base.above(y), net.minecraft.world.level.block.Blocks.OAK_LOG.defaultBlockState());
+        for (int dx = -1; dx <= 1; dx++) for (int dz = -1; dz <= 1; dz++) {
+            if (dx == 0 && dz == 0) continue;
+            level.setBlock(base.offset(dx, 3, dz), net.minecraft.world.level.block.Blocks.OAK_LEAVES.defaultBlockState(), 2);
+        }
+        ServerPlayer p = player(h, "lumberjack");
+        p.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, enchanted(h, net.minecraft.world.item.Items.IRON_AXE, com.minceraft.enchant.Enchants.TIMBER));
+        p.gameMode.destroyBlock(base);
+        boolean gone = true;
+        for (int y = 0; y < 4; y++) gone &= !level.getBlockState(base.above(y)).is(net.minecraft.world.level.block.Blocks.OAK_LOG);
+        check(h, gone, "tree not felled");
+        for (int dx = -1; dx <= 1; dx++) for (int dz = -1; dz <= 1; dz++) level.setBlock(base.offset(dx, 3, dz), net.minecraft.world.level.block.Blocks.AIR.defaultBlockState(), 2);
+        cleanup(h);
+        h.succeed();
+    }
+
+    @GameTest
+    public void sureFootGripsIce(GameTestHelper h) {
+        ServerPlayer p = player(h, "skater");
+        check(h, com.minceraft.enchant.Enchants.friction(p, 0.98f) == 0.98f, "ice changed without boots");
+        p.setItemSlot(net.minecraft.world.entity.EquipmentSlot.FEET, enchanted(h, net.minecraft.world.item.Items.IRON_BOOTS, com.minceraft.enchant.Enchants.SURE_FOOT));
+        check(h, com.minceraft.enchant.Enchants.friction(p, 0.98f) == 0.6f, "ice still slippery");
+        check(h, com.minceraft.enchant.Enchants.friction(p, 0.6f) == 0.6f, "normal block changed");
+        cleanup(h);
+        h.succeed();
+    }
+
+    @GameTest(maxTicks = 60)
+    public void ricochetArrowBouncesOnce(GameTestHelper h) {
+        var level = h.getLevel();
+        BlockPos wall = h.absolutePos(new BlockPos(5, 2, 2));
+        level.setBlockAndUpdate(wall, net.minecraft.world.level.block.Blocks.STONE.defaultBlockState());
+        var bow = enchanted(h, net.minecraft.world.item.Items.BOW, com.minceraft.enchant.Enchants.RICOCHET);
+        var start = h.absoluteVec(new net.minecraft.world.phys.Vec3(1.5, 2.5, 2.5));
+        var arrow = new net.minecraft.world.entity.projectile.arrow.Arrow(level, start.x, start.y, start.z,
+                new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.ARROW), bow);
+        arrow.setNoGravity(true);
+        arrow.setDeltaMovement(1.0, 0, 0);
+        level.addFreshEntity(arrow);
+        h.runAfterDelay(20, () -> {
+            boolean bounced = arrow.entityTags().contains("minceraft.bounced");
+            boolean back = arrow.getX() < wall.getX();
+            arrow.discard();
+            level.setBlockAndUpdate(wall, net.minecraft.world.level.block.Blocks.AIR.defaultBlockState());
+            check(h, bounced && back, "bounced=" + bounced + " x=" + arrow.getX() + " wall=" + wall.getX());
+            h.succeed();
+        });
     }
 }

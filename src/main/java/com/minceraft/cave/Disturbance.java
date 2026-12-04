@@ -41,7 +41,7 @@ public final class Disturbance {
         PayloadTypeRegistry.clientboundPlay().register(DisturbancePayload.TYPE, DisturbancePayload.CODEC);
         PlayerBlockBreakEvents.BEFORE.register((level, player, pos, state, be) -> {
             if (level instanceof ServerLevel sl && player instanceof ServerPlayer sp && !sp.isCreative()) {
-                onOreBroken(sl, pos, state, 1.0);
+                onOreBroken(sl, pos, state, com.minceraft.enchant.Enchants.steadyMultiplier(sp));
             }
             return true;
         });
