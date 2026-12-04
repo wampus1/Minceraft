@@ -6,3 +6,4 @@ run/
 .idea/
 .vscode/
 bin/
+tools/__pycache__/

@@ -57,6 +57,14 @@ public class ShrineBlock extends BaseEntityBlock {
     @Override
     protected RenderShape getRenderShape(BlockState state) { return RenderShape.MODEL; }
 
+    /** Matches the model: base slab, pillar, cap. Not a full cube, so neighbours keep their faces. */
+    private static final net.minecraft.world.phys.shapes.VoxelShape SHAPE = net.minecraft.world.phys.shapes.Shapes.or(
+            Block.box(0, 0, 0, 16, 4, 16), Block.box(3, 4, 3, 13, 12, 13), Block.box(1, 12, 1, 15, 16, 15));
+
+    @Override
+    protected net.minecraft.world.phys.shapes.VoxelShape getShape(BlockState state, net.minecraft.world.level.BlockGetter level, BlockPos pos,
+                                                                  net.minecraft.world.phys.shapes.CollisionContext ctx) { return SHAPE; }
+
     @Override
     public <T extends BlockEntity> @Nullable BlockEntityTicker<T> getTicker(Level level, BlockState state, BlockEntityType<T> type) {
         return level.isClientSide() ? null : createTickerHelper(type, ModBlocks.SHRINE_ENTITY, ShrineBlockEntity::serverTick);
@@ -65,7 +73,7 @@ public class ShrineBlock extends BaseEntityBlock {
     @Override
     protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player, BlockHitResult hit) {
         if (player instanceof ServerPlayer sp && level.getBlockEntity(pos) instanceof ShrineBlockEntity shrine) {
-            sp.openMenu(new net.minecraft.world.SimpleMenuProvider((id, inv, p) -> new ShrineMenu(id, inv, shrine),
+            sp.openMenu(new net.minecraft.world.SimpleMenuProvider((id, inv, p) -> new ShrineMenu(id, inv, shrine, shrine.data()),
                     net.minecraft.network.chat.Component.translatable("block.minceraft.delvers_shrine")));
         }
         return InteractionResult.SUCCESS;

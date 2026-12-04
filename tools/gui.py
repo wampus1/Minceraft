@@ -1,0 +1,87 @@
+"""Container GUI textures in the vanilla style: #C6C6C6 panel with a light/dark bevel, inset 18x18 slots."""
+import os
+from PIL import Image
+from textures import ROOT, hexc
+
+PANEL, LIGHT, DARK, EDGE = hexc('#c6c6c6'), hexc('#ffffff'), hexc('#555555'), hexc('#000000')
+SLOT_BG, SLOT_DARK, SLOT_LIGHT = hexc('#8b8b8b'), hexc('#373737'), hexc('#ffffff')
+
+def panel(im, x0, y0, w, h):
+    px = im.load()
+    for y in range(y0, y0 + h):
+        for x in range(x0, x0 + w):
+            px[x, y] = PANEL
+    # black outline with clipped corners, then a 2px white top-left and dark bottom-right bevel
+    for x in range(x0 + 2, x0 + w - 2): px[x, y0] = EDGE; px[x, y0 + h - 1] = EDGE
+    for y in range(y0 + 2, y0 + h - 2): px[x0, y] = EDGE; px[x0 + w - 1, y] = EDGE
+    for c in [(x0 + 1, y0 + 1), (x0 + w - 2, y0 + h - 2), (x0 + w - 2, y0 + 1), (x0 + 1, y0 + h - 2)]: px[c] = EDGE
+    for c in [(x0, y0), (x0 + 1, y0), (x0, y0 + 1), (x0 + w - 1, y0 + h - 1), (x0 + w - 2, y0 + h - 1), (x0 + w - 1, y0 + h - 2),
+              (x0 + w - 1, y0), (x0 + w - 2, y0), (x0 + w - 1, y0 + 1), (x0, y0 + h - 1), (x0 + 1, y0 + h - 1), (x0, y0 + h - 2)]:
+        px[c] = (0, 0, 0, 0)
+    for x in range(x0 + 2, x0 + w - 3): px[x, y0 + 1] = LIGHT; px[x, y0 + 2] = LIGHT
+    for y in range(y0 + 2, y0 + h - 3): px[x0 + 1, y] = LIGHT; px[x0 + 2, y] = LIGHT
+    for x in range(x0 + 3, x0 + w - 2): px[x, y0 + h - 2] = DARK; px[x, y0 + h - 3] = DARK
+    for y in range(y0 + 3, y0 + h - 2): px[x0 + w - 2, y] = DARK; px[x0 + w - 3, y] = DARK
+    px[x0 + 3, y0 + 3] = LIGHT
+    px[x0 + w - 4, y0 + h - 4] = DARK
+
+def slot(im, x, y, bg=SLOT_BG, dark=SLOT_DARK, light=SLOT_LIGHT):
+    """An 18x18 inset slot whose item sits at (x, y) - so the slot box starts at (x-1, y-1)."""
+    px = im.load()
+    x0, y0 = x - 1, y - 1
+    for yy in range(y0, y0 + 18):
+        for xx in range(x0, x0 + 18): px[xx, yy] = bg
+    for i in range(17): px[x0 + i, y0] = dark; px[x0, y0 + i] = dark
+    for i in range(1, 18): px[x0 + i, y0 + 17] = light; px[x0 + 17, y0 + i] = light
+    px[x0 + 17, y0] = bg; px[x0, y0 + 17] = bg
+
+def inset(im, x0, y0, w, h, bg=SLOT_BG):
+    px = im.load()
+    for y in range(y0, y0 + h):
+        for x in range(x0, x0 + w): px[x, y] = bg
+    for x in range(x0, x0 + w - 1): px[x, y0] = SLOT_DARK
+    for y in range(y0, y0 + h - 1): px[x0, y] = SLOT_DARK
+    for x in range(x0 + 1, x0 + w): px[x, y0 + h - 1] = SLOT_LIGHT
+    for y in range(y0 + 1, y0 + h): px[x0 + w - 1, y] = SLOT_LIGHT
+
+def ghost(im, icon_path, x, y, tint=(0x80, 0x80, 0x80), alpha=0.32):
+    """A faint silhouette of an item inside an empty slot, like vanilla's armor/fuel slot hints."""
+    icon = Image.open(icon_path).convert('RGBA')
+    px = im.load()
+    for yy in range(16):
+        for xx in range(16):
+            if icon.getpixel((xx, yy))[3] > 0:
+                r, g, b, a = px[x + xx, y + yy]
+                lum = sum(icon.getpixel((xx, yy))[:3]) / 765
+                shade = 0.75 + 0.25 * lum
+                t = tuple(int(c * shade) for c in tint)
+                px[x + xx, y + yy] = tuple(int(r * (1 - alpha) + t[i] * alpha) for i, r in enumerate((r, g, b))) + (255,)
+
+def shrine():
+    im = Image.new('RGBA', (256, 256), (0, 0, 0, 0))
+    W, H = 176, 178
+    panel(im, 0, 0, W, H)
+    # socket tray behind the shard sockets, in deepslate tones
+    inset(im, 6, 18, 148, 40, hexc('#4a4a52'))
+    shard = os.path.join(ROOT, 'item/deep_shard.png')
+    for i in range(16):
+        x, y = 8 + (i % 8) * 18, 20 + (i // 8) * 18
+        slot(im, x, y, hexc('#2c2c33'), hexc('#18181c'), hexc('#6e6e78'))
+        ghost(im, shard, x, y, tint=(0x5a, 0x7a, 0x80), alpha=0.35)
+    slot(im, 8, 62)
+    glow = '/tmp/glowstone_dust.png'
+    if os.path.exists(glow): ghost(im, glow, 8, 62)
+    # progress trough for the timer
+    inset(im, 30, 72, 140, 7, hexc('#373737'))
+    for x, y in [(8 + c * 18, 96 + r * 18) for r in range(3) for c in range(9)] + [(8 + c * 18, 154) for c in range(9)]:
+        slot(im, x, y)
+    # the bar fill, drawn by the screen from (0, 180): sculk-cyan with a bright top edge
+    ramp = [hexc('#7ff7ee'), hexc('#2fc8c4'), hexc('#1d9aa0'), hexc('#137277'), hexc('#0d555a')]
+    px = im.load()
+    for x in range(138):
+        for y in range(5): px[x, 180 + y] = ramp[y]
+    os.makedirs(os.path.join(ROOT, 'gui/container'), exist_ok=True)
+    im.save(os.path.join(ROOT, 'gui/container/delvers_shrine.png'))
+
+if __name__ == '__main__':
+    shrine()

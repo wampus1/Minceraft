@@ -36,7 +36,7 @@ public final class ModBlocks {
 
     /** Delver's Shrine: burns Deep Shards to give boons to players in the caves below. */
     public static final Block SHRINE = register("delvers_shrine", com.minceraft.shrine.ShrineBlock::new, BlockBehaviour.Properties.of()
-            .mapColor(MapColor.DEEPSLATE).strength(5.0f, 1200f).sound(SoundType.DEEPSLATE_BRICKS).requiresCorrectToolForDrops()
+            .mapColor(MapColor.DEEPSLATE).strength(5.0f, 1200f).sound(SoundType.DEEPSLATE_BRICKS).requiresCorrectToolForDrops().noOcclusion()
             .lightLevel(s -> s.getValue(com.minceraft.shrine.ShrineBlock.LIT) ? 10 : 3));
     public static final BlockEntityType<com.minceraft.shrine.ShrineBlockEntity> SHRINE_ENTITY = Registry.register(
             BuiltInRegistries.BLOCK_ENTITY_TYPE, Identifier.fromNamespaceAndPath(Minceraft.MOD_ID, "delvers_shrine"),

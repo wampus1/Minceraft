@@ -89,7 +89,7 @@ Implementation notes (✅):
 ### Delver's Shrine and boons ✅
 - Recipe: 4 Deep Shards, 4 polished deepslate, 1 lantern. Overworld only. Its chunk stays loaded while it's working.
 - A player is bound to the first shrine that gives them a boon; unbound players are served by the nearest fuelled shrine around them.
-- Beacon-like: needs clear sky and Y ≥ 63. 16 shard slots; glowstone → 5 min interval, redstone → 15 min, default 10.
+- Beacon-like: needs clear sky and Y ≥ 63. 16 shard sockets plus a catalyst slot in its own screen (`ShrineMenu`/`ShrineScreen`, with a countdown bar); glowstone → 5 min interval, redstone → 15 min, default 10.
 - Affects players ≥20 below it, no sky, within 400 blocks. Ticks only while someone eligible is in range; 1 shard per tick, every eligible player gets a pick.
 - **Boon pillar**: rises 8–20 blocks away on reachable floor (prefers dark), directional chime, glows. Three orbs; look to read, right-click to take. Owner-only; one pending pillar per player (extra picks queue); re-rises with the same options if you walk 48+ away.
 - Boons (I/II/III): Steady Hands, Greed, Lantern-bearer, Second Wind, Prospector, Bulwark, Stoneskin, Keen Ears, Tough Hide, Fleet, Sure Grip, Iron Stomach, Seasoned, Deep Lungs, Bracing (numbers as in the chat spec). Prospector outlines and Keen Ears glows are only visible to their owner.

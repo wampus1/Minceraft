@@ -662,8 +662,8 @@ public class MinceraftGameTests {
     public void shrineAcceptsOnlyShardsAndModifiers(GameTestHelper h) {
         var s = shrine(h, new BlockPos(1, 1, 1));
         var shard = new net.minecraft.world.item.ItemStack(com.minceraft.registry.ModItems.DEEP_SHARD);
-        check(h, s.canPlaceItem(0, shard) && s.canPlaceItem(16, shard), "shard slots refuse shards");
-        check(h, !s.canPlaceItem(8, shard) && !s.canPlaceItem(17, shard), "non-shard slots accept shards");
+        check(h, s.canPlaceItem(0, shard) && s.canPlaceItem(15, shard), "shard slots refuse shards");
+        check(h, !s.canPlaceItem(com.minceraft.shrine.ShrineBlockEntity.MODIFIER_SLOT, shard), "catalyst slot accepts shards");
         check(h, !s.canPlaceItem(0, new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.DIAMOND)), "shard slot accepts diamond");
         check(h, s.intervalTicks() == 10 * 1200, "default interval " + s.intervalTicks());
         s.setItem(com.minceraft.shrine.ShrineBlockEntity.MODIFIER_SLOT, new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.GLOWSTONE_DUST));
@@ -672,7 +672,6 @@ public class MinceraftGameTests {
         check(h, s.intervalTicks() == 15 * 1200, "redstone interval " + s.intervalTicks());
         s.setItem(0, shard.copy());
         s.setItem(9, shard.copy());
-        s.setItem(8, shard.copy()); // display slot: ignored
         check(h, s.shards() == 2, "shards " + s.shards());
         h.getLevel().setBlockAndUpdate(s.getBlockPos(), net.minecraft.world.level.block.Blocks.AIR.defaultBlockState());
         h.succeed();
@@ -1053,5 +1052,53 @@ public class MinceraftGameTests {
             cleanup(h);
             h.succeed();
         });
+    }
+
+    /** Every item has an item definition whose model and textures exist; every block has a blockstate. */
+    @GameTest
+    public void everyAssetIsPresent(GameTestHelper h) {
+        StringBuilder missing = new StringBuilder();
+        java.util.function.Predicate<String> has = path -> getClass().getResource("/assets/minceraft/" + path) != null;
+        for (var item : net.minecraft.core.registries.BuiltInRegistries.ITEM) {
+            var id = net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(item);
+            if (!id.getNamespace().equals("minceraft")) continue;
+            if (!has.test("items/" + id.getPath() + ".json")) { missing.append("items/").append(id.getPath()).append(' '); continue; }
+            try (var in = getClass().getResourceAsStream("/assets/minceraft/items/" + id.getPath() + ".json")) {
+                var json = com.google.gson.JsonParser.parseReader(new java.io.InputStreamReader(in)).toString();
+                var m = java.util.regex.Pattern.compile("\"minceraft:([a-z0-9_/]+)\"").matcher(json);
+                while (m.find()) {
+                    String model = m.group(1);
+                    if (!has.test("models/" + model + ".json")) { missing.append("models/").append(model).append(' '); continue; }
+                    try (var min = getClass().getResourceAsStream("/assets/minceraft/models/" + model + ".json")) {
+                        var mj = com.google.gson.JsonParser.parseReader(new java.io.InputStreamReader(min)).toString();
+                        var t = java.util.regex.Pattern.compile("\"minceraft:((?:item|block)/[a-z0-9_/]+)\"").matcher(mj);
+                        while (t.find()) if (!has.test("textures/" + t.group(1) + ".png") && !has.test("models/" + t.group(1) + ".json")) missing.append("textures/").append(t.group(1)).append(' ');
+                    }
+                }
+            } catch (java.io.IOException e) { throw new RuntimeException(e); }
+        }
+        for (var block : net.minecraft.core.registries.BuiltInRegistries.BLOCK) {
+            var id = net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(block);
+            if (id.getNamespace().equals("minceraft") && !has.test("blockstates/" + id.getPath() + ".json")) missing.append("blockstates/").append(id.getPath()).append(' ');
+        }
+        check(h, missing.isEmpty(), "missing assets: " + missing);
+        h.succeed();
+    }
+
+    @GameTest
+    public void shrineMenuSocketsAcceptOnlyTheirItems(GameTestHelper h) {
+        ServerPlayer p = player(h, "shrinekeeper");
+        var shrine = new com.minceraft.shrine.ShrineBlockEntity(h.absolutePos(new BlockPos(1, 1, 1)), com.minceraft.registry.ModBlocks.SHRINE.defaultBlockState());
+        var menu = new com.minceraft.shrine.ShrineMenu(5, p.getInventory(), shrine, shrine.data());
+        p.getInventory().add(new ItemStack(com.minceraft.registry.ModItems.DEEP_SHARD, 20));
+        int invSlot = -1;
+        for (int i = com.minceraft.shrine.ShrineBlockEntity.SIZE; i < menu.slots.size(); i++) if (menu.getSlot(i).getItem().is(com.minceraft.registry.ModItems.DEEP_SHARD)) invSlot = i;
+        menu.quickMoveStack(p, invSlot);
+        check(h, shrine.shards() == 16, "shift-click filled " + shrine.shards() + " sockets");
+        check(h, !menu.getSlot(com.minceraft.shrine.ShrineBlockEntity.MODIFIER_SLOT).mayPlace(new ItemStack(com.minceraft.registry.ModItems.DEEP_SHARD)), "shard fits the catalyst socket");
+        check(h, menu.getSlot(com.minceraft.shrine.ShrineBlockEntity.MODIFIER_SLOT).mayPlace(new ItemStack(net.minecraft.world.item.Items.GLOWSTONE_DUST)), "glowstone refused");
+        check(h, shrine.data().get(com.minceraft.shrine.ShrineBlockEntity.DATA_STATE) == com.minceraft.shrine.ShrineBlockEntity.STATE_WAITING, "state not waiting");
+        cleanup(h);
+        h.succeed();
     }
 }

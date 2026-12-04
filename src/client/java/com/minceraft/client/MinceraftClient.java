@@ -11,5 +11,6 @@ public class MinceraftClient implements ClientModInitializer {
         HudElementRegistry.removeElement(VanillaHudElements.FOOD_BAR);
         ClientConfig.load();
         ClientDisturbance.init();
+        net.minecraft.client.gui.screens.MenuScreens.register(com.minceraft.registry.ModMenus.SHRINE, com.minceraft.client.screen.ShrineScreen::new);
     }
 }

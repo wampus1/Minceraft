@@ -163,7 +163,7 @@
   "effect.minceraft.malnourished": "Malnourished",
   "block.minceraft.delvers_shrine": "Delver's Shrine",
   "minceraft.shrine.bad_spot": "A Delver's Shrine needs open sky, in the Overworld, at Y %s or higher.",
-  "minceraft.shrine.modifier": "Modifier slot",
+  "minceraft.shrine.modifier": "Catalyst",
   "minceraft.shrine.modifier.glowstone": "Glowstone: a boon every %s minutes",
   "minceraft.shrine.modifier.redstone": "Redstone: a boon every %s minutes",
   "minceraft.shrine.modifier.none": "Empty: a boon every %s minutes",
@@ -246,5 +246,13 @@
   "minceraft.vault.leaving": "Returning to the surface in %s s",
   "minceraft.age.locked.craft": "This can't be crafted until the %s",
   "minceraft.boon.no_room": "No room for a boon pillar here (or every boon is maxed).",
-  "minceraft.boon.pillar_spawned": "Raised a boon pillar next to %s."
+  "minceraft.boon.pillar_spawned": "Raised a boon pillar next to %s.",
+  "minceraft.shrine.screen.empty": "Empty: add Deep Shards",
+  "minceraft.shrine.screen.waiting": "Waiting for delvers below",
+  "minceraft.shrine.screen.next": "Next boon in %s",
+  "minceraft.shrine.screen.glowstone": "%s: a boon every 5 minutes",
+  "minceraft.shrine.screen.redstone": "%s: a boon every 15 minutes",
+  "minceraft.shrine.screen.interval": "One shard burns every %s min",
+  "minceraft.shrine.screen.delvers": "Delvers it's serving now: %s",
+  "minceraft.shrine.screen.area_hint": "Delvers must be underground, 20+ blocks below it and within 400 blocks."
 }

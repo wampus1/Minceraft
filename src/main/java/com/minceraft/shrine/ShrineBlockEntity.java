@@ -4,7 +4,6 @@ import com.minceraft.boon.Boons;
 import com.minceraft.config.ModConfig;
 import com.minceraft.registry.ModBlocks;
 import com.minceraft.registry.ModItems;
-import com.minceraft.statue.Icons;
 import com.minceraft.util.Msg;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
@@ -37,9 +36,10 @@ import java.util.Set;
  * it runs dry and every boon bound to it fades. Its chunk stays loaded while it's working.
  */
 public class ShrineBlockEntity extends BlockEntity implements Container {
-    public static final int SIZE = 27;
-    public static final int INFO_SLOT = 8;
-    public static final int MODIFIER_SLOT = 22;
+    public static final int SHARD_SLOTS = 16, MODIFIER_SLOT = 16, SIZE = 17;
+    /** Synced to the screen: seconds until the next boon, interval seconds, state, delvers below, area radius. */
+    public static final int DATA_LEFT = 0, DATA_INTERVAL = 1, DATA_STATE = 2, DATA_DELVERS = 3, DATA_COUNT = 4;
+    public static final int STATE_EMPTY = 0, STATE_WAITING = 1, STATE_BURNING = 2;
     private static final Set<ShrineBlockEntity> LOADED = new HashSet<>();
 
     private final NonNullList<ItemStack> items = NonNullList.withSize(SIZE, ItemStack.EMPTY);
@@ -47,10 +47,27 @@ public class ShrineBlockEntity extends BlockEntity implements Container {
     /** True once it has granted a pick; it then keeps ticking (and its chunk loaded) until it runs dry. */
     private boolean primed;
     private boolean forced;
+    private int delvers;
+
+    private final net.minecraft.world.inventory.ContainerData data = new net.minecraft.world.inventory.ContainerData() {
+        @Override public int get(int i) {
+            return switch (i) {
+                case DATA_LEFT -> Math.max(0, intervalTicks() - timer) / 20;
+                case DATA_INTERVAL -> intervalTicks() / 20;
+                case DATA_STATE -> shards() == 0 ? STATE_EMPTY : delvers > 0 ? STATE_BURNING : STATE_WAITING;
+                case DATA_DELVERS -> delvers;
+                default -> 0;
+            };
+        }
+        @Override public void set(int i, int v) {}
+        @Override public int getCount() { return DATA_COUNT; }
+    };
+
+    public net.minecraft.world.inventory.ContainerData data() { return data; }
 
     public ShrineBlockEntity(BlockPos pos, BlockState state) { super(ModBlocks.SHRINE_ENTITY, pos, state); }
 
-    public static boolean isShardSlot(int i) { return (i >= 0 && i < 8) || (i >= 9 && i < 17); }
+    public static boolean isShardSlot(int i) { return i >= 0 && i < SHARD_SLOTS; }
 
     public static Set<ShrineBlockEntity> loaded() { return LOADED; }
 
@@ -118,9 +135,10 @@ public class ShrineBlockEntity extends BlockEntity implements Container {
         if (working != forced) setForced(sl, working);
         boolean lit = shards > 0;
         if (state.getValue(ShrineBlock.LIT) != lit) sl.setBlock(worldPosition, state.setValue(ShrineBlock.LIT, lit), Block.UPDATE_ALL);
-        if (!working) return;
+        if (!working) { delvers = 0; return; }
         List<ServerPlayer> eligible = new ArrayList<>();
         for (ServerPlayer p : sl.players()) if (serving(p, Boons.state(p).shrine) == this) eligible.add(p);
+        delvers = eligible.size();
         if (lit && sl.getRandom().nextInt(3) == 0) {
             sl.sendParticles(ParticleTypes.SCULK_SOUL, worldPosition.getX() + 0.5, worldPosition.getY() + 1.1, worldPosition.getZ() + 0.5, 1, 0.2, 0.1, 0.2, 0.01);
         }
@@ -177,9 +195,7 @@ public class ShrineBlockEntity extends BlockEntity implements Container {
     @Override
     public void preRemoveSideEffects(BlockPos pos, BlockState state) {
         if (level instanceof ServerLevel sl) {
-            for (int i = 0; i < SIZE; i++) {
-                if (isShardSlot(i) || i == MODIFIER_SLOT) Block.popResource(sl, pos, items.get(i).copy());
-            }
+            for (ItemStack s : items) Block.popResource(sl, pos, s.copy());
             items.clear();
             if (forced) setForced(sl, false);
             Boons.shrineGone(sl.getServer(), key(), "boon.shrine_broken");
@@ -191,6 +207,7 @@ public class ShrineBlockEntity extends BlockEntity implements Container {
     protected void saveAdditional(ValueOutput out) {
         super.saveAdditional(out);
         ContainerHelper.saveAllItems(out, items);
+        out.putInt("layout", 2);
         out.putInt("timer", timer);
         out.putBoolean("primed", primed);
         out.putBoolean("forced", forced);
@@ -200,13 +217,21 @@ public class ShrineBlockEntity extends BlockEntity implements Container {
     protected void loadAdditional(ValueInput in) {
         super.loadAdditional(in);
         items.clear();
-        ContainerHelper.loadAllItems(in, items);
+        if (in.getIntOr("layout", 1) >= 2) {
+            ContainerHelper.loadAllItems(in, items);
+        } else { // first version: a 27-slot chest with shards in 0-7 and 9-16, modifier in 22
+            NonNullList<ItemStack> old = NonNullList.withSize(27, ItemStack.EMPTY);
+            ContainerHelper.loadAllItems(in, old);
+            for (int i = 0; i < 8; i++) items.set(i, old.get(i));
+            for (int i = 0; i < 8; i++) items.set(8 + i, old.get(9 + i));
+            items.set(MODIFIER_SLOT, old.get(22));
+        }
         timer = in.getIntOr("timer", 0);
         primed = in.getBooleanOr("primed", false);
         forced = in.getBooleanOr("forced", false);
     }
 
-    // ---- Container: shard slots 0-7 and 9-16, modifier slot 22; the rest are display panes ----
+    // ---- Container: shard slots 0-15, modifier slot 16 ----
 
     @Override
     public int getContainerSize() { return SIZE; }
@@ -218,32 +243,10 @@ public class ShrineBlockEntity extends BlockEntity implements Container {
     }
 
     @Override
-    public ItemStack getItem(int slot) {
-        if (isShardSlot(slot) || slot == MODIFIER_SLOT) return items.get(slot);
-        if (slot == INFO_SLOT) return info();
-        if (slot == MODIFIER_SLOT - 1 || slot == MODIFIER_SLOT + 1) {
-            return Icons.of(Items.STAINED_GLASS_PANE.pick(net.minecraft.world.item.DyeColor.YELLOW), Msg.tr("shrine.modifier").withStyle(ChatFormatting.GOLD),
-                    Msg.tr("shrine.modifier.glowstone", ModConfig.get().shrine.glowstoneIntervalMinutes).withStyle(ChatFormatting.GRAY),
-                    Msg.tr("shrine.modifier.redstone", ModConfig.get().shrine.redstoneIntervalMinutes).withStyle(ChatFormatting.GRAY),
-                    Msg.tr("shrine.modifier.none", ModConfig.get().shrine.intervalMinutes).withStyle(ChatFormatting.GRAY));
-        }
-        return Icons.filler();
-    }
-
-    private ItemStack info() {
-        ModConfig.Shrine c = ModConfig.get().shrine;
-        int interval = intervalTicks();
-        int left = Math.max(0, interval - timer) / 20;
-        return Icons.of(shards() > 0 ? Items.ECHO_SHARD : Items.DYE.pick(net.minecraft.world.item.DyeColor.GRAY), Msg.tr("shrine.info", shards()).withStyle(ChatFormatting.AQUA),
-                Msg.tr("shrine.info.interval", interval / 1200).withStyle(ChatFormatting.GRAY),
-                Msg.tr("shrine.info.next", left / 60, String.format("%02d", left % 60)).withStyle(ChatFormatting.GRAY),
-                Msg.tr("shrine.info.area", c.radius, c.depthBelow).withStyle(ChatFormatting.DARK_GRAY),
-                Msg.tr("shrine.info.dry").withStyle(ChatFormatting.DARK_GRAY));
-    }
+    public ItemStack getItem(int slot) { return slot >= 0 && slot < SIZE ? items.get(slot) : ItemStack.EMPTY; }
 
     @Override
     public ItemStack removeItem(int slot, int count) {
-        if (!isShardSlot(slot) && slot != MODIFIER_SLOT) return ItemStack.EMPTY;
         ItemStack r = ContainerHelper.removeItem(items, slot, count);
         if (!r.isEmpty()) setChanged();
         return r;
@@ -251,13 +254,12 @@ public class ShrineBlockEntity extends BlockEntity implements Container {
 
     @Override
     public ItemStack removeItemNoUpdate(int slot) {
-        if (!isShardSlot(slot) && slot != MODIFIER_SLOT) return ItemStack.EMPTY;
         return ContainerHelper.takeItem(items, slot);
     }
 
     @Override
     public void setItem(int slot, ItemStack stack) {
-        if (!isShardSlot(slot) && slot != MODIFIER_SLOT) return;
+        if (slot < 0 || slot >= SIZE) return;
         items.set(slot, stack);
         setChanged();
     }
