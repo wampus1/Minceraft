@@ -42,16 +42,31 @@ public final class ModBlocks {
             BuiltInRegistries.BLOCK_ENTITY_TYPE, Identifier.fromNamespaceAndPath(Minceraft.MOD_ID, "delvers_shrine"),
             new BlockEntityType<>(com.minceraft.shrine.ShrineBlockEntity::new, java.util.Set.of(SHRINE)));
 
-    /** Boss vault building blocks: unbreakable. */
-    public static final Block VAULT_WALL = register("vault_wall", Block::new, BlockBehaviour.Properties.of()
-            .mapColor(MapColor.TERRACOTTA_GRAY).strength(-1.0f, 3600000.0f).sound(SoundType.TUFF_BRICKS).noLootTable());
-    public static final Block VAULT_FLOOR = register("vault_floor", Block::new, BlockBehaviour.Properties.of()
-            .mapColor(MapColor.TERRACOTTA_GRAY).strength(-1.0f, 3600000.0f).sound(SoundType.POLISHED_TUFF).noLootTable());
-    public static final Block VAULT_LAMP = register("vault_lamp", Block::new, BlockBehaviour.Properties.of()
-            .mapColor(MapColor.COLOR_ORANGE).strength(-1.0f, 3600000.0f).sound(SoundType.COPPER_BULB).lightLevel(s -> 15).noLootTable());
-    /** The sealed boss vault door in every trial chamber. */
-    public static final Block BOSS_VAULT_GATE = register("boss_vault_gate", com.minceraft.boss.VaultGateBlock::new, BlockBehaviour.Properties.of()
-            .mapColor(MapColor.TERRACOTTA_GRAY).strength(-1.0f, 3600000.0f).sound(SoundType.VAULT).lightLevel(s -> 8).noOcclusion().noLootTable());
+    /** Boss vault building blocks: trial-chamber blocks with wards on them (unbreakable, unmovable, blast-proof). */
+    private static BlockBehaviour.Properties warded(MapColor color, SoundType sound) {
+        return BlockBehaviour.Properties.of().mapColor(color).strength(-1.0f, 3600000.0f).sound(sound).noLootTable()
+                .pushReaction(net.minecraft.world.level.material.PushReaction.IMMOVEABLE).isValidSpawn((s, l, p, e) -> false);
+    }
+    private static Block warded(String name, MapColor color, SoundType sound) {
+        return register(name, com.minceraft.boss.WardedBlock::new, warded(color, sound));
+    }
+    public static final Block VAULT_WALL = warded("vault_wall", MapColor.TERRACOTTA_GRAY, SoundType.TUFF_BRICKS);
+    public static final Block VAULT_FLOOR = warded("vault_floor", MapColor.TERRACOTTA_GRAY, SoundType.POLISHED_TUFF);
+    public static final Block VAULT_CHISELED_TUFF = warded("vault_chiseled_tuff", MapColor.TERRACOTTA_GRAY, SoundType.TUFF);
+    public static final Block VAULT_CHISELED_TUFF_BRICKS = warded("vault_chiseled_tuff_bricks", MapColor.TERRACOTTA_GRAY, SoundType.TUFF_BRICKS);
+    public static final Block VAULT_CUT_COPPER = warded("vault_cut_copper", MapColor.WARPED_NYLIUM, SoundType.COPPER);
+    public static final Block VAULT_CHISELED_COPPER = warded("vault_chiseled_copper", MapColor.WARPED_NYLIUM, SoundType.COPPER);
+    /** The pillars the Wither's skulls wear away (players still can't mine them). */
+    public static final Block VAULT_COVER = warded("vault_cover", MapColor.TERRACOTTA_GRAY, SoundType.TUFF_BRICKS);
+    public static final Block VAULT_GRATE = register("vault_grate", com.minceraft.boss.WardedBlock::new, warded(MapColor.WARPED_NYLIUM, SoundType.COPPER_GRATE)
+            .noOcclusion().isViewBlocking((s, l, p, b) -> false).isSuffocating((s, l, p) -> false).isRedstoneConductor((s, l, p) -> false));
+    public static final Block VAULT_LAMP = register("vault_lamp", com.minceraft.boss.VaultLampBlock::new, warded(MapColor.WARPED_NYLIUM, SoundType.COPPER_BULB)
+            .lightLevel(s -> s.getValue(com.minceraft.boss.VaultLampBlock.LIT) ? 15 : 0));
+    public static final Block VAULT_PORTCULLIS = register("vault_portcullis", com.minceraft.boss.VaultPortcullisBlock::new, warded(MapColor.WARPED_NYLIUM, SoundType.HEAVY_CORE)
+            .noOcclusion().isViewBlocking((s, l, p, b) -> false).isSuffocating((s, l, p) -> false).isRedstoneConductor((s, l, p) -> false));
+    /** The lock above a vault's portcullis. */
+    public static final Block BOSS_VAULT_GATE = register("boss_vault_gate", com.minceraft.boss.VaultGateBlock::new, warded(MapColor.TERRACOTTA_GRAY, SoundType.VAULT)
+            .lightLevel(s -> 8).noOcclusion());
 
     private ModBlocks() {}
 

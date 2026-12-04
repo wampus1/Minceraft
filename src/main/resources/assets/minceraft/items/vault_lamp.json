@@ -1,6 +1,6 @@
 {
   "model": {
     "type": "minecraft:model",
-    "model": "minceraft:block/vault_lamp"
+    "model": "minecraft:block/copper_bulb_lit"
   }
 }

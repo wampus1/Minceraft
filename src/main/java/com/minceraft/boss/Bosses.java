@@ -48,11 +48,13 @@ public final class Bosses {
                 }
                 ACTIVE.computeIfAbsent(w.getUUID(), u -> new Live(w, new WardenBoss(w)));
             } else if (entity instanceof WitherBoss wb && wb.entityTags().contains(VaultFights.BOSS_TAG)) {
-                VaultFights.Fight f = VaultFights.fight(VaultArena.arenaAt(wb.getX()));
+                VaultFights.Fight f = VaultFights.fightAt(level, wb.blockPosition());
                 if (f == null || f.boss() != wb) wb.discard(); // left over from a fight that ended (restart)
             } else if ((entity.entityTags().contains(VaultFights.BOSS_TAG) || entity.entityTags().contains(VaultFights.MINION_TAG))
-                    && VaultFights.fight(VaultArena.arenaAt(entity.getX())) == null) {
+                    && VaultFights.fightAt(level, entity.blockPosition()) == null) {
                 entity.discard();
+            } else if (entity.entityTags().contains(VaultWards.FX_TAG) && !VaultWards.isLiveFx(entity)) {
+                entity.discard(); // a vault effect left over from before a restart
             }
         });
         ServerEntityEvents.ENTITY_UNLOAD.register((entity, level) -> {
@@ -65,7 +67,6 @@ public final class Bosses {
             }
             return true;
         });
-        ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> VaultFights.onJoin(handler.player));
     }
 
     public static Controller controller(Entity e) { Live l = ACTIVE.get(e.getUUID()); return l == null ? null : l.controller(); }

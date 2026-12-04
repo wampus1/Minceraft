@@ -1,7 +1,7 @@
 {
   "variants": {
     "": {
-      "model": "minceraft:block/vault_floor"
+      "model": "minecraft:block/polished_tuff"
     }
   }
 }

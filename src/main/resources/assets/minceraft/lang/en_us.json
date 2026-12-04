@@ -1,14 +1,14 @@
 {
-  "block.minceraft.boss_vault_gate": "Boss Vault Gate",
+  "block.minceraft.boss_vault_gate": "Boss Vault Lock",
   "block.minceraft.cloud_block": "Cloud Block",
   "block.minceraft.cloud_puff": "Cloud Puff",
   "block.minceraft.cooking_pot": "Cooking Pot",
   "block.minceraft.delvers_shrine": "Delver's Shrine",
   "block.minceraft.meal": "Meal",
   "block.minceraft.statue": "Statue of the Ages",
-  "block.minceraft.vault_floor": "Vault Floor",
-  "block.minceraft.vault_lamp": "Vault Lamp",
-  "block.minceraft.vault_wall": "Vault Wall",
+  "block.minceraft.vault_floor": "Warded Polished Tuff",
+  "block.minceraft.vault_lamp": "Warded Copper Bulb",
+  "block.minceraft.vault_wall": "Warded Tuff Bricks",
   "boon.minceraft.bracing": "Bracing",
   "boon.minceraft.bracing.desc": "%s%% less cave-in damage; cracks last longer",
   "boon.minceraft.bulwark": "Bulwark",
@@ -163,5 +163,12 @@
   "minceraft.token.lore.effect": "Use: +%s max hearts",
   "minceraft.token.lore.expiry": "Fades when the maker's next gift is ready",
   "minceraft.token.lore.maker": "From %s",
-  "minceraft.trade.locked": "Unlocks in the %s"
+  "minceraft.trade.locked": "Unlocks in the %s",
+  "block.minceraft.vault_chiseled_tuff": "Warded Chiseled Tuff",
+  "block.minceraft.vault_chiseled_tuff_bricks": "Warded Chiseled Tuff Bricks",
+  "block.minceraft.vault_cut_copper": "Warded Cut Copper",
+  "block.minceraft.vault_chiseled_copper": "Warded Chiseled Copper",
+  "block.minceraft.vault_cover": "Warded Tuff Pillar",
+  "block.minceraft.vault_grate": "Warded Copper Grate",
+  "block.minceraft.vault_portcullis": "Boss Vault Portcullis"
 }

@@ -1003,45 +1003,112 @@ public class MinceraftGameTests {
         h.succeed();
     }
 
-    @GameTest(maxTicks = 40)
-    public void vaultArenaBuildsAndSpawnsWither(GameTestHelper h) {
-        // the test server loads no datapack dimensions, so build the arena far out in the test level
-        var vault = h.getLevel().getServer().getLevel(com.minceraft.boss.VaultFights.VAULT);
-        if (vault == null) vault = h.getLevel();
-        int arena = 9000;
-        var f = com.minceraft.boss.VaultFights.start(vault, arena, BlockPos.ZERO, java.util.List.of());
-        BlockPos o = com.minceraft.boss.VaultArena.origin(arena);
-        check(h, vault.getBlockState(o).is(com.minceraft.registry.ModBlocks.VAULT_FLOOR), "no floor");
-        check(h, vault.getBlockState(o.offset(com.minceraft.boss.VaultArena.HALF + 1, 3, 0)).is(com.minceraft.registry.ModBlocks.VAULT_LAMP)
-                || vault.getBlockState(o.offset(com.minceraft.boss.VaultArena.HALF + 1, 5, 0)).is(com.minceraft.registry.ModBlocks.VAULT_WALL), "no wall");
-        check(h, f.boss() != null && f.boss().isAlive(), "no wither");
-        check(h, f.boss().getMaxHealth() >= 600, "wither health " + f.boss().getMaxHealth());
+    private static com.minceraft.boss.VaultData.Entry testVault(GameTestHelper h, int up, String key) {
+        BlockPos o = h.absolutePos(new BlockPos(1, up, 1));
+        var plan = new com.minceraft.boss.VaultFights.Plan(o, net.minecraft.core.Direction.NORTH, 4);
+        return com.minceraft.boss.VaultFights.create(h.getLevel(), key + ":" + o.asLong(), plan);
+    }
+
+    private static void clearVault(GameTestHelper h, com.minceraft.boss.VaultData.Entry e) {
+        var box = com.minceraft.boss.VaultArena.shell(e.originPos());
+        for (BlockPos p : BlockPos.betweenClosed(box.minX(), box.minY(), box.minZ() - 6, box.maxX(), box.maxY(), box.maxZ()))
+            h.getLevel().setBlock(p, Blocks.AIR.defaultBlockState(), 2);
+    }
+
+    @GameTest(maxTicks = 80)
+    public void vaultHallIsATrialChamberRoomWithAGate(GameTestHelper h) {
+        var level = h.getLevel();
+        var e = testVault(h, 60, "hall");
+        BlockPos o = e.originPos();
+        var dir = e.toGate();
+        if (Boolean.getBoolean("minceraft.dumpVault")) // for tools/vault_preview.py: one line per block
+            for (var p : BlockPos.betweenClosed(o.offset(-16, -1, -16 - 6), o.offset(16, com.minceraft.boss.VaultArena.HEIGHT + 1, 16))) {
+                var st = level.getBlockState(p);
+                if (!st.isAir()) System.out.println("VAULTBLOCK " + (p.getX() - o.getX()) + " " + (p.getY() - o.getY()) + " " + (p.getZ() - o.getZ()) + " " + st);
+            }
+        check(h, level.getBlockState(o).is(com.minceraft.registry.ModBlocks.VAULT_CHISELED_COPPER), "no summoning circle");
+        check(h, level.getBlockState(e.gatePos()).is(com.minceraft.registry.ModBlocks.BOSS_VAULT_GATE), "no lock over the gate");
+        check(h, level.getBlockState(e.gatePos()).getValue(com.minceraft.boss.VaultGateBlock.FACING) == dir, "lock faces the wrong way");
+        for (BlockPos g : com.minceraft.boss.VaultArena.gate(o, dir))
+            check(h, level.getBlockState(g).is(com.minceraft.registry.ModBlocks.VAULT_PORTCULLIS), "gate not shut at " + g);
+        // the corridor leads away from the gate, lit and open
+        BlockPos hall = o.relative(dir, com.minceraft.boss.VaultArena.WALL + 2).above(2);
+        check(h, level.getBlockState(hall).isAir(), "corridor not open");
+        check(h, level.getBlockState(hall.below(2)).is(com.minceraft.registry.ModBlocks.VAULT_CUT_COPPER), "corridor has no floor");
+        int lamps = com.minceraft.boss.VaultArena.lamps(o, dir).size();
+        check(h, lamps >= 30, "too few bulbs: " + lamps);
+        check(h, com.minceraft.boss.VaultArena.HALF * 2 + 1 < 41, "hall not smaller than the old arena");
+        // the inside is open, with cover
+        check(h, level.getBlockState(o.above(6)).isAir(), "hall not hollow");
+        int cover = 0;
+        for (BlockPos p : BlockPos.betweenClosed(o.offset(-12, 1, -12), o.offset(12, 1, 12))) if (level.getBlockState(p).is(com.minceraft.registry.ModBlocks.VAULT_COVER)) cover++;
+        check(h, cover == 32, "cover pillars: " + cover);
+        // warded: no mining, no blasting, no pushing
+        var wall = level.getBlockState(o.relative(dir.getOpposite(), com.minceraft.boss.VaultArena.WALL).above(3));
+        check(h, wall.getBlock() instanceof com.minceraft.boss.WardedBlock, "wall not warded: " + wall);
+        check(h, wall.getDestroySpeed(level, o) < 0 && wall.getBlock().getExplosionResistance() > 1000, "wall can be broken");
+        check(h, wall.getPistonPushReaction() == net.minecraft.world.level.material.PushReaction.IMMOVEABLE, "wall can be pushed");
+        // a fight with nobody in it ends at once, and the Wither goes with it
+        var f = com.minceraft.boss.VaultFights.startNow(level, e, List.of());
+        check(h, f.boss() != null && f.boss().isAlive() && f.boss().getMaxHealth() >= 600, "no wither");
         var boss = f.boss();
-        // with nobody inside, the fight ends and cleans up on the next tick
         h.runAfterDelay(5, () -> {
-            check(h, com.minceraft.boss.VaultFights.fight(arena) == null, "empty fight not ended");
+            check(h, com.minceraft.boss.VaultFights.fight(e.arena()) == null, "empty fight not ended");
             check(h, boss.isRemoved(), "wither not cleaned up");
-            h.succeed();
+            h.runAfterDelay(40, () -> { clearVault(h, e); h.succeed(); });
         });
     }
 
-    @GameTest
-    public void vaultDimensionJsonDecodes(GameTestHelper h) {
-        var ops = net.minecraft.resources.RegistryOps.create(com.mojang.serialization.JsonOps.INSTANCE, h.getLevel().registryAccess());
-        try (var a = getClass().getResourceAsStream("/data/minceraft/dimension_type/boss_vault.json");
-             var b = getClass().getResourceAsStream("/data/minceraft/dimension/boss_vault.json")) {
-            var type = com.google.gson.JsonParser.parseReader(new java.io.InputStreamReader(a));
-            var r1 = net.minecraft.world.level.dimension.DimensionType.DIRECT_CODEC.parse(ops, type);
-            check(h, r1.isSuccess(), "dimension type: " + r1);
-            var stem = com.google.gson.JsonParser.parseReader(new java.io.InputStreamReader(b)).getAsJsonObject();
-            var r2 = net.minecraft.world.level.chunk.ChunkGenerator.CODEC.parse(ops, stem.get("generator"));
-            check(h, r2.isSuccess(), "generator: " + r2);
-            check(h, h.getLevel().registryAccess().lookupOrThrow(net.minecraft.core.registries.Registries.DIMENSION_TYPE)
-                    .get(net.minecraft.resources.Identifier.fromNamespaceAndPath("minceraft", "boss_vault")).isPresent(), "type not registered");
-        } catch (java.io.IOException e) {
-            throw new RuntimeException(e);
-        }
-        h.succeed();
+    @GameTest(maxTicks = 200)
+    public void strikingAWardedBlockFlaresRunes(GameTestHelper h) {
+        var level = h.getLevel();
+        BlockPos b = h.absolutePos(new BlockPos(2, 2, 2));
+        level.setBlockAndUpdate(b, com.minceraft.registry.ModBlocks.VAULT_WALL.defaultBlockState());
+        ServerPlayer p = player(h, "Miner");
+        p.teleportTo(b.getX() + 0.5, b.getY() - 1, b.getZ() - 1.5);
+        level.getBlockState(b).attack(level, b, p);
+        h.runAfterDelay(8, () -> {
+            var runes = level.getEntitiesOfClass(net.minecraft.world.entity.Display.TextDisplay.class, new net.minecraft.world.phys.AABB(b).inflate(3));
+            check(h, !runes.isEmpty(), "no runes");
+            check(h, runes.get(0).entityTags().contains(com.minceraft.boss.VaultWards.FX_TAG), "runes not tracked");
+            check(h, level.getBlockState(b).is(com.minceraft.registry.ModBlocks.VAULT_WALL), "block gone");
+            h.runAfterDelay(30, () -> {
+                check(h, level.getEntitiesOfClass(net.minecraft.world.entity.Display.TextDisplay.class, new net.minecraft.world.phys.AABB(b).inflate(3)).isEmpty(), "runes stay");
+                level.setBlock(b, Blocks.AIR.defaultBlockState(), 2);
+                cleanup(h);
+                h.succeed();
+            });
+        });
+    }
+
+    @GameTest(maxTicks = 400)
+    public void bossKeyRaisesGateAndRitualSummonsWither(GameTestHelper h) {
+        var level = h.getLevel();
+        var e = testVault(h, 100, "key");
+        BlockPos o = e.originPos();
+        ServerPlayer p = player(h, "Keybearer");
+        BlockPos outside = o.relative(e.toGate(), com.minceraft.boss.VaultArena.WALL + 2).above();
+        p.teleportTo(outside.getX() + 0.5, outside.getY(), outside.getZ() + 0.5);
+        var key = new net.minecraft.world.item.ItemStack(com.minceraft.registry.ModItems.BOSS_KEY);
+        p.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, key);
+        com.minceraft.boss.VaultFights.useKey(level, e.gatePos(), p, key);
+        check(h, key.isEmpty(), "key not used up");
+        h.runAfterDelay(60, () -> {
+            for (BlockPos g : com.minceraft.boss.VaultArena.gate(o, e.toGate())) check(h, level.getBlockState(g).isAir(), "gate didn't rise at " + g);
+            var lamp = com.minceraft.boss.VaultArena.lamps(o, e.toGate()).get(0);
+            check(h, level.getBlockState(lamp).getValue(com.minceraft.boss.VaultLampBlock.LIT), "bulbs not lit");
+            check(h, com.minceraft.boss.VaultFights.fight(e.arena()) != null && com.minceraft.boss.VaultFights.fight(e.arena()).boss() == null, "wither came before anyone entered");
+            BlockPos in = o.relative(e.toGate(), 6).above();
+            p.teleportTo(in.getX() + 0.5, in.getY(), in.getZ() + 0.5);
+            h.runAfterDelay(110, () -> {
+                var f = com.minceraft.boss.VaultFights.fight(e.arena());
+                check(h, f != null && f.boss() != null && f.boss().isAlive(), "ritual didn't summon the wither");
+                for (BlockPos g : com.minceraft.boss.VaultArena.gate(o, e.toGate()))
+                    check(h, level.getBlockState(g).is(com.minceraft.registry.ModBlocks.VAULT_PORTCULLIS), "gate didn't slam shut");
+                cleanup(h);
+                h.runAfterDelay(60, () -> { clearVault(h, e); h.succeed(); });
+            });
+        });
     }
 
     private static void fillBox(net.minecraft.server.level.ServerLevel level, BlockPos a, BlockPos b, net.minecraft.world.level.block.state.BlockState s) {

@@ -1,7 +1,7 @@
 {
   "variants": {
     "": {
-      "model": "minceraft:block/vault_wall"
+      "model": "minecraft:block/tuff_bricks"
     }
   }
 }

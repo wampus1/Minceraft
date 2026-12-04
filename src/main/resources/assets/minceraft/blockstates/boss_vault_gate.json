@@ -1,7 +1,19 @@
 {
   "variants": {
-    "": {
+    "facing=north": {
       "model": "minceraft:block/boss_vault_gate"
+    },
+    "facing=east": {
+      "model": "minceraft:block/boss_vault_gate",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "minceraft:block/boss_vault_gate",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "minceraft:block/boss_vault_gate",
+      "y": 270
     }
   }
 }

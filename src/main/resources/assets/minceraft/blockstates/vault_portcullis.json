@@ -1,0 +1,11 @@
+{
+  "variants": {
+    "axis=x": {
+      "model": "minceraft:block/vault_portcullis"
+    },
+    "axis=z": {
+      "model": "minceraft:block/vault_portcullis",
+      "y": 90
+    }
+  }
+}
