@@ -22,6 +22,7 @@ public final class ClientDisturbance {
     private static boolean visible;
     private static float shake;
     private static long shakeAt;
+    private static boolean intense;
 
     private ClientDisturbance() {}
 
@@ -29,15 +30,23 @@ public final class ClientDisturbance {
         ClientPlayNetworking.registerGlobalReceiver(DisturbancePayload.TYPE, (payload, ctx) -> {
             value = payload.value();
             visible = payload.underground();
+            if (intense && !payload.intense()) {
+                // the fight is over: let the battle music fade out instead of playing to the end
+                Minecraft.getInstance().getMusicManager().stopPlaying(net.minecraft.sounds.Musics.END_BOSS);
+            }
+            intense = payload.intense();
             if (payload.shake() > 0) {
                 shake = Math.max(payload.shake(), currentShake());
                 shakeAt = System.currentTimeMillis();
             }
         });
-        ClientPlayConnectionEvents.DISCONNECT.register((h, c) -> { value = 0; visible = false; shake = 0; });
+        ClientPlayConnectionEvents.DISCONNECT.register((h, c) -> { value = 0; visible = false; shake = 0; intense = false; });
         HudElementRegistry.attachElementAfter(VanillaHudElements.ARMOR_BAR,
                 Identifier.fromNamespaceAndPath("minceraft", "disturbance"), (g, delta) -> draw(g));
     }
+
+    /** A wave is on or the cave is coming down: {@code MusicMixin} plays battle music. */
+    public static boolean intense() { return intense && ClientConfig.get().battleMusic; }
 
     /** Shake strength now, fading out over a second. */
     public static float currentShake() {

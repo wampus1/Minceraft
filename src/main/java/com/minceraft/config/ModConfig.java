@@ -62,6 +62,11 @@ public final class ModConfig {
         public int waveBurrowMinutes = 5;
         public int collapseRadius = 24;
         public boolean collapseEnabled = true;
+        /** At full disturbance a monster digs up every this many seconds while fewer than siegeCap are out. */
+        public int siegeIntervalSeconds = 5;
+        public int siegeCap = 8;
+        /** Scales all disturbance from mining. */
+        public double disturbanceRate = 0.5;
     }
 
     public static final class Hearts {

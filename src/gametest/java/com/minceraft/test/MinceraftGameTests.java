@@ -560,6 +560,63 @@ public class MinceraftGameTests {
         h.succeed();
     }
 
+    @GameTest(maxTicks = 120)
+    public void waveMobsActuallyDigOut(GameTestHelper h) {
+        var level = h.getLevel();
+        BlockPos base = h.absolutePos(new BlockPos(0, 0, 0)).offset(0, 50, 0);
+        var stone = net.minecraft.world.level.block.Blocks.STONE.defaultBlockState();
+        for (int x = -30; x <= 30; x++) for (int z = -30; z <= 30; z++) level.setBlockAndUpdate(base.offset(x, -1, z), stone);
+        ServerPlayer p = player(h, "WaveBait");
+        p.teleportTo(base.getX() + 0.5, base.getY(), base.getZ() + 0.5);
+        var wave = com.minceraft.cave.Waves.start(level, p, 1);
+        check(h, wave.pendingCount() > 0, "no spots picked");
+        h.runAfterDelay(60, () -> {
+            // the first mobs are out, alive, and still counted by the wave (the load hook must not eat them)
+            long alive = wave.mobs.stream().map(level::getEntity).filter(e -> e != null && e.isAlive()).count();
+            check(h, alive > 0 && alive == wave.mobs.size(), "wave mobs alive " + alive + " of " + wave.mobs.size());
+            com.minceraft.cave.Waves.clear();
+            for (int x = -30; x <= 30; x++) for (int z = -30; z <= 30; z++) level.setBlockAndUpdate(base.offset(x, -1, z), net.minecraft.world.level.block.Blocks.AIR.defaultBlockState());
+            cleanup(h);
+            h.succeed();
+        });
+    }
+
+    @GameTest
+    public void collapsePicksRoofOverOpenFloor(GameTestHelper h) {
+        var level = h.getLevel();
+        BlockPos base = h.absolutePos(new BlockPos(2, 0, 2)).offset(0, 30, 0);
+        var stone = net.minecraft.world.level.block.Blocks.STONE.defaultBlockState();
+        level.setBlockAndUpdate(base.below(), stone);
+        level.setBlockAndUpdate(base.above(4), stone);           // a room 4 tall
+        check(h, base.above(4).equals(com.minceraft.cave.Collapse.findCeiling(level, base.above(1))), "roof of a 4-tall room not found");
+        level.setBlockAndUpdate(base.above(4), net.minecraft.world.level.block.Blocks.AIR.defaultBlockState());
+        level.setBlockAndUpdate(base.above(2), stone);           // a 2-tall crawlspace: not a roof that caves in
+        check(h, com.minceraft.cave.Collapse.findCeiling(level, base) == null, "crawlspace picked");
+        for (int y = -1; y <= 4; y++) level.setBlockAndUpdate(base.above(y), net.minecraft.world.level.block.Blocks.AIR.defaultBlockState());
+        h.succeed();
+    }
+
+    @GameTest(maxTicks = 440)
+    public void unboundBoonsWorkUndergroundAndFadeAtTheSurface(GameTestHelper h) {
+        var level = h.getLevel();
+        var stone = net.minecraft.world.level.block.Blocks.STONE.defaultBlockState();
+        for (int x = 0; x <= 2; x++) for (int z = 0; z <= 2; z++) h.setBlock(new BlockPos(x, 5, z), stone);
+        ServerPlayer p = player(h, "Spelunker");
+        h.runAfterDelay(10, () -> { // sky light under the new roof settles first
+            check(h, com.minceraft.cave.Disturbance.isUnderground(p), "roofed player not underground at " + p.blockPosition());
+            com.minceraft.boon.Boons.take(p, com.minceraft.boon.Boon.SURE_GRIP);
+            h.runAfterDelay(45, () -> {
+                check(h, com.minceraft.boon.Boons.level(p, com.minceraft.boon.Boon.SURE_GRIP) == 1, "unbound boon inactive underground");
+                for (int x = 0; x <= 2; x++) for (int z = 0; z <= 2; z++) h.setBlock(new BlockPos(x, 5, z), net.minecraft.world.level.block.Blocks.AIR.defaultBlockState());
+                h.runAfterDelay(330, () -> {
+                    check(h, com.minceraft.boon.Boons.state(p).isEmpty(), "boons kept at the surface: sky " + level.canSeeSky(p.blockPosition().above()) + " pos " + p.blockPosition() + " levels " + com.minceraft.boon.Boons.state(p).levels + " alive " + p.isAlive());
+                    cleanup(h);
+                    h.succeed();
+                });
+            });
+        });
+    }
+
     @GameTest
     public void waveSpotsAreSpreadOut(GameTestHelper h) {
         var level = h.getLevel();

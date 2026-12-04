@@ -18,13 +18,20 @@ import java.util.UUID;
 
 /**
  * Cloud Boots: near Cloud Blocks (within 8) the wearer can walk on air, leaving short-lived puffs of cloud.
- * Anywhere, jumping in mid-air fires an air jet upward (6 s cooldown).
+ * Anywhere, pressing jump again after a moment in the air fires an air jet upward (6 s cooldown).
  */
 public final class CloudBoots {
     public static final int RANGE = 8;
     public static final int JET_COOLDOWN = 120;
 
-    private record State(boolean jumpHeld, long nearCheckedAt, boolean near) {}
+    /** Per-wearer tracking: last jump input, ticks since last on the ground, last Y, and the cached cloud check. */
+    private static final class State {
+        boolean jumpHeld;
+        int airTicks;
+        double lastX, lastY = Double.NaN, lastZ;
+        long nearCheckedAt = Long.MIN_VALUE;
+        boolean near;
+    }
 
     private static final Map<UUID, State> STATES = new HashMap<>();
 
@@ -38,28 +45,36 @@ public final class CloudBoots {
                 continue;
             }
             ServerLevel level = (ServerLevel) p.level();
-            State st = STATES.getOrDefault(p.getUUID(), new State(false, Long.MIN_VALUE, false));
+            State st = STATES.computeIfAbsent(p.getUUID(), k -> new State());
             long now = level.getGameTime();
-            boolean near = st.near();
-            if (now - st.nearCheckedAt() >= 10) {
-                near = nearCloud(level, p.blockPosition());
-                st = new State(st.jumpHeld(), now, near);
+            if (now - st.nearCheckedAt >= 10) {
+                st.near = nearCloud(level, p.blockPosition());
+                st.nearCheckedAt = now;
             }
+            // The server never learns a player's velocity, so falling is read from how their Y changed.
+            boolean first = Double.isNaN(st.lastY);
+            double dy = first ? 0 : p.getY() - st.lastY;
+            double vx = first ? 0 : p.getX() - st.lastX, vz = first ? 0 : p.getZ() - st.lastZ;
+            st.lastX = p.getX(); st.lastY = p.getY(); st.lastZ = p.getZ();
+            boolean grounded = p.onGround() || p.isInWater() || p.onClimbable();
+            st.airTicks = grounded ? 0 : st.airTicks + 1;
 
             boolean jump = p.getLastClientInput().jump();
-            if (jump && !st.jumpHeld() && !p.onGround() && !p.isFallFlying() && !p.isInWater()
-                    && !p.getCooldowns().isOnCooldown(boots)) {
+            // A fresh press after being airborne a few ticks: an ordinary jump (pressed on the ground) never counts.
+            if (jump && !st.jumpHeld && st.airTicks >= 4 && !p.isFallFlying() && !p.getCooldowns().isOnCooldown(boots)) {
                 airJet(p, level, boots);
             }
+            st.jumpHeld = jump;
 
-            if (near && !p.isShiftKeyDown() && !p.onGround() && p.getDeltaMovement().y < 0 && !p.isFallFlying()) {
-                BlockPos below = BlockPos.containing(p.getX(), p.getY() - 0.3, p.getZ());
-                if (level.getBlockState(below).isAir() && level.getBlockState(below.above()).isAir() || level.getBlockState(below).is(ModBlocks.CLOUD_PUFF)) {
-                    puff(level, below);
-                    puff(level, below.relative(p.getDirection()));
-                }
+            if (st.near && !p.isShiftKeyDown() && !grounded && !p.isFallFlying() && dy <= 0.01) {
+                // Puffs just under the feet (their tops are flush with the block top), plus one ahead of where they walk.
+                // the puff whose top (at a block top) is just under the feet, or barely above them: the client steps onto it
+                int y = (int) Math.floor(p.getY() + 0.25) - 1;
+                BlockPos under = BlockPos.containing(p.getX(), y, p.getZ());
+                puff(level, under);
+                if (vx * vx + vz * vz > 1e-4) puff(level, BlockPos.containing(p.getX() + vx * 4, y, p.getZ() + vz * 4));
+                if (dy < -0.3) p.resetFallDistance();
             }
-            STATES.put(p.getUUID(), new State(jump, st.nearCheckedAt(), near));
         }
     }
 
@@ -74,8 +89,9 @@ public final class CloudBoots {
 
     private static void airJet(ServerPlayer p, ServerLevel level, ItemStack boots) {
         var v = p.getDeltaMovement();
-        p.setDeltaMovement(v.x, 0.85, v.z);
-        p.needsSync = true;
+        p.setDeltaMovement(v.x, 0.9, v.z);
+        // the client owns its own movement: tell it directly (this also cancels any fall speed)
+        p.connection.send(new net.minecraft.network.protocol.game.ClientboundSetEntityMotionPacket(p));
         p.resetFallDistance();
         p.getCooldowns().addCooldown(boots, JET_COOLDOWN);
         level.sendParticles(ParticleTypes.CLOUD, p.getX(), p.getY(), p.getZ(), 12, 0.3, 0.1, 0.3, 0.05);

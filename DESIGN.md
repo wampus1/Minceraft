@@ -78,11 +78,11 @@ Implementation notes (✅):
 - **Cave biomes are themed zones, not registered biomes.** Fabric can't add Overworld biomes without a third-party library, so the same pass redecorates cave surfaces inside large noise regions, each in its own depth band: Root Tangles (Y 0–60), Flooded Grottos (−30–30), Fossil Hollows (−40–20), Fungal Depths (−20–50), Magma Tubes (−60 to −10), Crystal Caverns (−50–10). F3 still shows the vanilla biome; lush caves, dripstone caves and the deep dark are left alone. Only newly generated chunks change.
 
 ### Disturbance ✅
-- Underground = no sky access and below Y 50. Only **mining natural ore** adds disturbance: ore value (coal/copper 1; iron/redstone/lapis 2; gold 3; emerald 5; diamond 8) × depth (1.0 at Y≥0 → 2.0 at Y −64) × exposure (exposed 1.0, buried 1.5) × light at the ore (1.0 dark → 0.6 at light 15). TNT ×1.25. Shared by players within 48 blocks. Player-placed ore ignored.
+- Underground = no sky access and below Y 50. Only **mining natural ore** adds disturbance: ore value (coal/copper 1; iron/redstone/lapis 2; gold 3; emerald 5; diamond 8) × depth (1.0 at Y≥0 → 2.0 at Y −64) × exposure (exposed 1.0, buried 1.5) × light at the ore (1.0 dark → 0.6 at light 15). TNT ×1.25. Shared by players within 48 blocks. Player-placed ore ignored. Everything is then scaled by `disturbanceRate` (0.5).
 - **No decay.** Resets only on reaching the surface (10 s with sky visible).
 - Thresholds: 30 / 70 / 120 → waves (each once per trip); 180 → collapse.
 - **Waves**: 10 + 4×stage mobs, +6 per extra player. Mobs dig out of the ground over ~15 s, 12–40 blocks away, spread ≥6 apart, with a 2 s crack warning. They always know where the nearest underground player is. Survivors burrow back after 5 min. Clearing a wave gives 1/2/3 Deep Shards to participants.
-- **Collapse**: natural ceiling blocks within 24 blocks crack for 1.5 s then fall (2–4 damage); 80% shatter, 20% land. Never ore, player-placed blocks, or blocks within 3 of a player-placed full block, or into a 1-wide tunnel a player is in. Rate rises the longer you stay.
+- **Collapse**: roof blocks within 24 blocks (picked over open floor near the player's height, with ≥3 blocks of headroom) crack for 1.5 s then fall (2–4 damage); 80% shatter, 20% land. 1 crack every 0.5 s, +1 per 20 s up to 4; each neighbour has a 35% chance to crack with it. Ambient rumbles, distant blasts and rockfall sounds. A siege wave streams in one mob every 5 s (cap 8) until the player leaves or resets; it never pays out. Battle music (the dragon fight track) plays client-side during a wave or collapse. Never ore, player-placed blocks, or blocks within 3 of a player-placed full block, or into a 1-wide tunnel a player is in. Rate rises the longer you stay.
 - HUD gauge (stone trough sprite, moss→ember fill, iron rivet marks) above the hotbar; escalating rumble/dust/camera-shake cues (shake toggleable, subtitles).
 
 ### Mobs ✅
@@ -101,14 +101,14 @@ Implementation notes (✅):
 - Affects players ≥20 below it, no sky, within 400 blocks. Ticks only while someone eligible is in range; 1 shard per tick, every eligible player gets a pick.
 - **Boon pillar**: rises 8–20 blocks away on reachable floor (prefers dark), directional chime, glows. Drawn by item displays using its own models (`models/display/boon_pillar*.json`, made by `tools/pillar.py`): a stepped plinth, fluted shaft with emissive rune overlay, capital and crystal crown; once it has risen, three brass arms unfold toward the orbs. Three orbs; the one you look at swells and its label unfolds to show what it does; right-click to take. Owner-only; one pending pillar per player (extra picks queue); re-rises with the same options if you walk 48+ away.
 - Boons (I/II/III): Steady Hands, Greed, Lantern-bearer, Second Wind, Prospector, Bulwark, Stoneskin, Keen Ears, Tough Hide, Fleet, Sure Grip, Iron Stomach, Seasoned, Deep Lungs, Bracing (numbers as in the chat spec). Prospector outlines and Keen Ears glows are only visible to their owner.
-- Boons cap 16; duplicates upgrade I→III. Leaving the area suspends them; returning restores them. Cleared on death or when the shrine runs dry.
+- Boons cap 16; duplicates upgrade I→III. Leaving the area suspends them; returning restores them. Cleared on death, after 10 s under open sky, or when the shrine runs dry. Unbound boons (ops command) are active anywhere underground.
 
 ## 7. Survival changes ✅
 - **Durability**: no wear from use. Each death removes 1 point from every damageable item. Points: wood 1, stone 2, copper 2, gold 2, iron 3, diamond 4, netherite 5. At 0 the item is broken (no effect) until repaired with its tier's **repair kit** at an anvil. No loss within 20 min of the previous death.
 - **Food**: no hunger bar, no natural regen. Regen foods eat in 0.5–2 s and give Regen II; heart foods eat in 1–4 s and heal instantly. Meals from a Cooking Pot: 3–6 ingredients + 1 seasoning per ingredient + a platter; placed as a block showing each food; each bite eats one chosen ingredient and gives that ingredient's long, low-impact effect (30 min–3 h).
 - **Combat**: wind charge cooldown 5 s; mace smash bonus capped at +12; potions stack to 6 with shared cooldowns.
 - **Elytra**: no firework boost; campfires (20 blocks) and soul campfires (30) lift gliders; erupting geysers lift ~40.
-- **Cloud Boots**: air-walk near Cloud Blocks; air jet with 6 s cooldown.
+- **Cloud Boots**: air-walk near Cloud Blocks (puffs placed under the feet from the player's Y change, since the server doesn't know player velocity); air jet on a fresh jump press after ≥4 ticks airborne, sent to the client as a motion packet; 6 s cooldown.
 
 ## 8. Enchantments ✅ and villagers ✅
 - Stat enchantments removed (data overrides with no effect and nothing to apply to; stripped from carried items every 5 s, empty books become plain books). Kept: Silk Touch, Loyalty, Riptide, Channeling, Frost Walker, Soul Speed, curses. Mobs and trades never roll enchantments.

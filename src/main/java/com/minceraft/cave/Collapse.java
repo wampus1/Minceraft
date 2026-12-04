@@ -38,14 +38,15 @@ public final class Collapse {
 
     private Collapse() {}
 
-    /** Called every 10 ticks for a player at or above the collapse threshold. */
+    /**
+     * Called every 10 ticks for a player at or above the collapse threshold: 1 crack every half second at first,
+     * up to 4 after a minute, often in clusters.
+     */
     static void tickPlayer(ServerPlayer p, long now) {
         if (!ModConfig.get().caving.collapseEnabled) return;
         long[] st = STATES.computeIfAbsent(p.getUUID(), k -> new long[]{now, now});
-        if (now < st[1]) return;
-        int interval = (int) Math.max(10, 40 - (now - st[0]) / 80);
-        st[1] = now + interval;
-        tryCrack((ServerLevel) p.level(), p, p.getRandom());
+        int count = 1 + (int) Math.min(3, (now - st[0]) / 400);
+        for (int i = 0; i < count; i++) tryCrack((ServerLevel) p.level(), p, p.getRandom());
     }
 
     static void stop(ServerPlayer p) { STATES.remove(p.getUUID()); }
@@ -80,28 +81,52 @@ public final class Collapse {
 
     private static void tryCrack(ServerLevel level, ServerPlayer p, RandomSource r) {
         int radius = ModConfig.get().caving.collapseRadius;
-        for (int attempt = 0; attempt < 8; attempt++) {
-            int x = p.getBlockX() + r.nextInt(radius * 2 + 1) - radius;
-            int z = p.getBlockZ() + r.nextInt(radius * 2 + 1) - radius;
+        int extra = com.minceraft.boon.Boons.crackBonusTicks(p);
+        for (int attempt = 0; attempt < 24; attempt++) {
+            // nearer spots are likelier: the room the player is in, not rock 20 blocks into a wall
+            double d = radius * Math.sqrt(r.nextDouble()) * (r.nextFloat() < 0.5f ? 0.5 : 1.0);
+            double a = r.nextDouble() * Math.PI * 2;
+            int x = p.getBlockX() + (int) Math.round(Math.cos(a) * d);
+            int z = p.getBlockZ() + (int) Math.round(Math.sin(a) * d);
             BlockPos ceiling = findCeiling(level, new BlockPos(x, p.getBlockY(), z));
-            if (ceiling != null && canFall(level, ceiling)) {
-                CRACKS.add(new Crack(level, ceiling, level.getBlockState(ceiling), level.getGameTime(), nextId++, CRACK_TICKS + com.minceraft.boon.Boons.crackBonusTicks(p)));
-                return;
+            if (ceiling == null || !canFall(level, ceiling)) continue;
+            crack(level, ceiling, extra, 0);
+            // rock rarely falls alone: neighbours of the crack go too, a little later
+            for (Direction dir : Direction.Plane.HORIZONTAL) {
+                BlockPos n = ceiling.relative(dir);
+                if (r.nextFloat() < 0.35f && canFall(level, n)) crack(level, n, extra, 4 + r.nextInt(12));
             }
+            return;
         }
     }
 
-    /** The lowest solid block above an air cell near {@code start}'s height. */
-    private static BlockPos findCeiling(ServerLevel level, BlockPos start) {
+    private static void crack(ServerLevel level, BlockPos pos, int extra, int delay) {
+        CRACKS.add(new Crack(level, pos, level.getBlockState(pos), level.getGameTime() + delay, nextId++, CRACK_TICKS + extra));
+    }
+
+    /**
+     * A roof block over open floor in this column: an air cell with floor under it within a few blocks of the
+     * player's height, then up through open air (at least 3 tall) to the first solid block.
+     */
+    public static BlockPos findCeiling(ServerLevel level, BlockPos start) {
         if (!level.isLoaded(start)) return null;
-        for (int y = start.getY() - 6; y <= start.getY() + 8; y++) {
-            BlockPos air = new BlockPos(start.getX(), y, start.getZ());
-            if (level.getBlockState(air).isAir() && solid(level, air.above())) {
-                // need a floor some distance below so it actually falls onto something walkable
-                return air.above();
-            }
+        int best = Integer.MAX_VALUE;
+        BlockPos floorAir = null;
+        for (int dy = -5; dy <= 5; dy++) {
+            BlockPos air = start.above(dy);
+            if (isOpen(level, air) && solid(level, air.below()) && Math.abs(dy) < best) { best = Math.abs(dy); floorAir = air; }
+        }
+        if (floorAir == null) return null;
+        for (int h = 1; h <= 24; h++) {
+            BlockPos up = floorAir.above(h);
+            if (isOpen(level, up)) continue;
+            return h >= 3 && solid(level, up) ? up : null;
         }
         return null;
+    }
+
+    private static boolean isOpen(ServerLevel level, BlockPos p) {
+        return level.getBlockState(p).isAir();
     }
 
     public static void tick(MinecraftServer server) {
@@ -110,6 +135,7 @@ public final class Collapse {
             while (it.hasNext()) {
                 Crack c = it.next();
                 long age = c.level.getGameTime() - c.start;
+                if (age < 0) continue;
                 if (!c.level.getBlockState(c.pos).equals(c.state)) {
                     c.level.destroyBlockProgress(c.id, c.pos, -1);
                     it.remove();

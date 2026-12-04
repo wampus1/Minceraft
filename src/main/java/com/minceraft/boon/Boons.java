@@ -57,12 +57,13 @@ import java.util.UUID;
 
 /**
  * Shrine boons: picks, the boon list, their effects, and the hooks other systems call. Boons only work while the
- * player is in their shrine's area ("active"); outside it they're suspended, not lost. Death or the shrine running
- * dry (or being broken) clears them.
+ * player is in their shrine's area ("active"; anywhere underground if unbound); outside it they're suspended, not
+ * lost. Death, 10 s back under open sky, or the shrine running dry (or being broken) clears them.
  */
 public final class Boons {
     private static final Map<UUID, Boolean> ACTIVE = new HashMap<>();
     private static final Map<UUID, Long> LAST_HURT = new HashMap<>();
+    private static final Map<UUID, Integer> SKY_SECONDS = new HashMap<>();
     private static final Map<UUID, Light> LIGHTS = new HashMap<>();
     private static final Map<UUID, Set<Integer>> GLOWING = new HashMap<>();
     private static final Map<UUID, Map<BlockPos, Display.BlockDisplay>> PROSPECT = new HashMap<>();
@@ -234,6 +235,7 @@ public final class Boons {
         GLOWING.remove(p.getUUID());
         ACTIVE.remove(p.getUUID());
         LAST_HURT.remove(p.getUUID());
+        SKY_SECONDS.remove(p.getUUID());
     }
 
     public static void clearAll(MinecraftServer server) {
@@ -273,8 +275,21 @@ public final class Boons {
             BoonHud.send(p);
             return;
         }
+        // Back in the daylight the run is over: the boons fade.
+        if (p.level().dimension() == net.minecraft.world.level.Level.OVERWORLD && p.level().canSeeSky(p.blockPosition().above())) {
+            int s = SKY_SECONDS.merge(p.getUUID(), 1, Integer::sum);
+            if (s >= ModConfig.get().caving.surfaceResetSeconds) {
+                SKY_SECONDS.remove(p.getUUID());
+                clearPlayer(p, st);
+                lostFx(p);
+                return;
+            }
+        } else {
+            SKY_SECONDS.remove(p.getUUID());
+        }
         ShrineBlockEntity shrine = ShrineBlockEntity.byKey(st.shrine);
-        boolean active = shrine != null && shrine.inArea(p);
+        // Unbound (picks from the ops command): they work anywhere underground.
+        boolean active = st.shrine.isEmpty() ? Disturbance.isUnderground(p) : shrine != null && shrine.inArea(p);
         if (active != was) {
             ACTIVE.put(p.getUUID(), active);
             if (!st.levels.isEmpty()) {

@@ -16,6 +16,8 @@ public final class ClientConfig {
 
     /** Shake the camera during waves and cave-ins. */
     public boolean cameraShake = true;
+    /** Battle music while a wave is on or the cave is collapsing. */
+    public boolean battleMusic = true;
 
     public static ClientConfig get() { return instance; }
 

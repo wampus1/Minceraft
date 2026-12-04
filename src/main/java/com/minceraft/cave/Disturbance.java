@@ -34,6 +34,7 @@ public final class Disturbance {
     private static final Map<UUID, Integer> SKY_TICKS = new HashMap<>();
     private static final Map<UUID, Float> SHAKE = new HashMap<>();
     private static final Map<UUID, Float> LAST_SENT = new HashMap<>();
+    private static final java.util.Set<UUID> INTENSE = new java.util.HashSet<>();
 
     private Disturbance() {}
 
@@ -56,7 +57,7 @@ public final class Disturbance {
     /** An ore was broken (by hand or explosion). Shares the disturbance with underground players nearby. */
     public static void onOreBroken(ServerLevel level, BlockPos pos, BlockState state, double multiplier) {
         if (level.dimension() != Level.OVERWORLD || PlacedBlocks.isPlaced(level, pos)) return;
-        double amount = Ores.disturbance(level, pos, state) * multiplier;
+        double amount = Ores.disturbance(level, pos, state) * multiplier * ModConfig.get().caving.disturbanceRate;
         if (amount <= 0) return;
         int r = ModConfig.get().caving.shareRadius;
         for (ServerPlayer p : level.players()) {
@@ -119,6 +120,26 @@ public final class Disturbance {
         }
     }
 
+    /**
+     * The cave giving way, heard all around (every 10 ticks while at full disturbance): deep rumbles, distant
+     * rockfalls and blasts, trickling gravel, groaning stone.
+     */
+    static void groan(ServerPlayer p) {
+        var r = p.getRandom();
+        if (r.nextFloat() > 0.45f) return;
+        double a = r.nextDouble() * Math.PI * 2, d = 6 + r.nextDouble() * 12;
+        var at = p.getEyePosition().add(Math.cos(a) * d, r.nextDouble() * 6 - 1, Math.sin(a) * d);
+        switch (r.nextInt(7)) {
+            case 0 -> com.minceraft.util.Fx.hear(p, SoundEvents.WARDEN_EMERGE, at, 0.6f, 0.35f + r.nextFloat() * 0.2f);
+            case 1 -> com.minceraft.util.Fx.hear(p, SoundEvents.GENERIC_EXPLODE, at, 0.35f, 0.4f + r.nextFloat() * 0.2f);
+            case 2 -> com.minceraft.util.Fx.hear(p, SoundEvents.GRAVEL_FALL, at, 1.0f, 0.5f + r.nextFloat() * 0.3f);
+            case 3 -> com.minceraft.util.Fx.hear(p, SoundEvents.DEEPSLATE_BREAK, at, 1.0f, 0.4f + r.nextFloat() * 0.3f);
+            case 4 -> com.minceraft.util.Fx.hear(p, SoundEvents.POINTED_DRIPSTONE_LAND, at, 1.0f, 0.5f + r.nextFloat() * 0.3f);
+            case 5 -> com.minceraft.util.Fx.hear(p, SoundEvents.BASALT_BREAK, at, 1.0f, 0.5f);
+            default -> com.minceraft.util.Fx.hear(p, SoundEvents.WARDEN_DIG, at, 0.8f, 0.5f + r.nextFloat() * 0.2f);
+        }
+    }
+
     public static void rumble(ServerPlayer p, float pitch) {
         ServerLevel level = (ServerLevel) p.level();
         level.playSound(null, p.blockPosition(), SoundEvents.WARDEN_EMERGE, SoundSource.AMBIENT, 0.7f, pitch);
@@ -163,11 +184,16 @@ public final class Disturbance {
                 }
                 if (under && rec.disturbance >= cfg.collapseThreshold) {
                     Collapse.tickPlayer(p, t);
+                    Waves.siege(p, true);
                     shake(p, 0.15f);
-                    if (t % 100 == 0) dust(p, 20);
+                    if (t % 40 == 0) dust(p, 25);
+                    groan(p);
                 } else {
                     Collapse.stop(p);
+                    Waves.siege(p, false);
                 }
+            } else {
+                Waves.siege(p, false);
             }
             float shake = SHAKE.getOrDefault(p.getUUID(), 0f);
             SHAKE.remove(p.getUUID());
@@ -175,10 +201,13 @@ public final class Disturbance {
             Float last = LAST_SENT.get(p.getUUID());
             boolean visible = under || value > 0;
             float key = visible ? value : -1;
-            if (shake > 0 || last == null || Math.abs(last - key) > 0.05f || t % 100 == 0) {
+            boolean intense = (under && rec.disturbance >= cfg.collapseThreshold) || Waves.inFight(p);
+            boolean wasIntense = INTENSE.contains(p.getUUID());
+            if (intense) INTENSE.add(p.getUUID()); else INTENSE.remove(p.getUUID());
+            if (shake > 0 || last == null || Math.abs(last - key) > 0.05f || t % 100 == 0 || intense != wasIntense) {
                 LAST_SENT.put(p.getUUID(), key);
                 if (ServerPlayNetworking.canSend(p, DisturbancePayload.TYPE)) {
-                    ServerPlayNetworking.send(p, new DisturbancePayload(value, visible, shake));
+                    ServerPlayNetworking.send(p, new DisturbancePayload(value, visible, shake, intense));
                 }
             }
         }
@@ -188,6 +217,7 @@ public final class Disturbance {
         SKY_TICKS.remove(id);
         SHAKE.remove(id);
         LAST_SENT.remove(id);
+        INTENSE.remove(id);
     }
 
     public static List<ServerPlayer> undergroundNear(ServerLevel level, BlockPos pos, double r) {

@@ -40,6 +40,7 @@ public final class Waves {
     public static final String TAG = "minceraft.wave";
     private static final int WARN_TICKS = 40;
     private static final List<Wave> ACTIVE = new ArrayList<>();
+    private static final java.util.Map<UUID, Wave> SIEGES = new java.util.HashMap<>();
 
     static final class Pending {
         final BlockPos floor;
@@ -55,9 +56,12 @@ public final class Waves {
         final Set<UUID> participants;
         final List<Pending> pending = new ArrayList<>();
         public final Set<UUID> mobs = new HashSet<>();
-        final long endsAt;
-        Wave(ServerLevel level, int stage, Set<UUID> participants, long endsAt) {
-            this.level = level; this.stage = stage; this.participants = participants; this.endsAt = endsAt;
+        long endsAt;
+        /** The endless trickle at full disturbance: never pays out, ends when the player gets out. */
+        final boolean siege;
+        long nextSiegeAt;
+        Wave(ServerLevel level, int stage, Set<UUID> participants, long endsAt, boolean siege) {
+            this.level = level; this.stage = stage; this.participants = participants; this.endsAt = endsAt; this.siege = siege;
         }
         public int pendingCount() { return pending.size(); }
     }
@@ -76,6 +80,40 @@ public final class Waves {
 
     public static List<Wave> active() { return ACTIVE; }
 
+    /** Is {@code p} in a wave that still has monsters coming or alive (the intense music plays)? */
+    public static boolean inFight(ServerPlayer p) {
+        for (Wave w : ACTIVE) if (w.participants.contains(p.getUUID()) && (!w.pending.isEmpty() || !w.mobs.isEmpty())) return true;
+        return false;
+    }
+
+    /**
+     * Full disturbance: a steady stream of monsters digs up around {@code p}, one every few seconds while fewer
+     * than the cap are out. Called every 10 ticks; {@code on=false} ends it and the rest burrow away.
+     */
+    public static void siege(ServerPlayer p, boolean on) {
+        Wave w = SIEGES.get(p.getUUID());
+        if (!on) {
+            if (w != null) { w.endsAt = 0; SIEGES.remove(p.getUUID()); }
+            return;
+        }
+        ServerLevel level = (ServerLevel) p.level();
+        long now = level.getGameTime();
+        ModConfig.Caving c = ModConfig.get().caving;
+        if (w == null || w.level != level) {
+            if (w != null) w.endsAt = 0;
+            w = new Wave(level, 4, new HashSet<>(Set.of(p.getUUID())), Long.MAX_VALUE, true);
+            w.nextSiegeAt = now + 40;
+            SIEGES.put(p.getUUID(), w);
+            ACTIVE.add(w);
+        }
+        if (now < w.nextSiegeAt) return;
+        w.nextSiegeAt = now + c.siegeIntervalSeconds * 20L;
+        if (w.pending.size() + w.mobs.size() >= c.siegeCap) return;
+        for (BlockPos spot : pickSpots(level, p.blockPosition(), 1, level.getRandom())) {
+            w.pending.add(new Pending(spot, now + WARN_TICKS, pickType(level.getRandom(), 4, p.getY())));
+        }
+    }
+
     public static int waveSize(int stage, int players) {
         ModConfig.Caving c = ModConfig.get().caving;
         return c.waveBaseMobs + c.waveMobsPerStage * stage + c.waveMobsPerExtraPlayer * Math.max(0, players - 1);
@@ -88,7 +126,7 @@ public final class Waves {
         Set<UUID> ids = new HashSet<>();
         for (ServerPlayer p : group) ids.add(p.getUUID());
         long now = level.getGameTime();
-        Wave wave = new Wave(level, stage, ids, now + c.waveBurrowMinutes * 60L * 20L);
+        Wave wave = new Wave(level, stage, ids, now + c.waveBurrowMinutes * 60L * 20L, false);
         int size = waveSize(stage, group.size());
         List<BlockPos> spots = pickSpots(level, trigger.blockPosition(), size, level.getRandom());
         int spread = Math.max(1, c.waveSpreadSeconds * 20 - WARN_TICKS);
@@ -173,12 +211,12 @@ public final class Waves {
                 }
                 if (now >= p.emergeAt) {
                     pi.remove();
-                    Mob mob = emerge(w.level, p, floor);
-                    if (mob != null) w.mobs.add(mob.getUUID());
+                    emerge(w, p, floor);
                 }
             }
             if (now % 20 == 0) retarget(w);
-            if (w.pending.isEmpty() && w.mobs.isEmpty()) {
+            if (w.siege && now < w.endsAt) continue;
+            if (!w.siege && w.pending.isEmpty() && w.mobs.isEmpty()) {
                 reward(w);
                 it.remove();
             } else if (now >= w.endsAt) {
@@ -188,7 +226,8 @@ public final class Waves {
         }
     }
 
-    private static Mob emerge(ServerLevel level, Pending p, BlockState floor) {
+    private static Mob emerge(Wave w, Pending p, BlockState floor) {
+        ServerLevel level = w.level;
         Mob mob = p.type.create(level, EntitySpawnReason.EVENT);
         if (mob == null) return null;
         mob.snapTo(p.floor.getX() + 0.5, p.floor.getY(), p.floor.getZ() + 0.5, level.getRandom().nextFloat() * 360f, 0f);
@@ -197,7 +236,9 @@ public final class Waves {
         if (follow != null && follow.getBaseValue() < 64) follow.setBaseValue(64);
         mob.addTag(TAG);
         mob.setPersistenceRequired();
-        level.addFreshEntity(mob);
+        // counted before it's added: the load hook discards wave mobs that no wave owns
+        w.mobs.add(mob.getUUID());
+        if (!level.addFreshEntity(mob)) { w.mobs.remove(mob.getUUID()); return null; }
         level.sendParticles(new BlockParticleOption(ParticleTypes.BLOCK, floor), mob.getX(), mob.getY() + 0.2, mob.getZ(), 25, 0.4, 0.3, 0.4, 0.15);
         level.playSound(null, p.floor, SoundEvents.WARDEN_DIG, SoundSource.HOSTILE, 0.8f, 1.3f);
         return mob;
@@ -245,5 +286,6 @@ public final class Waves {
     public static void clear() {
         for (Wave w : ACTIVE) for (UUID id : w.mobs) { Entity e = w.level.getEntity(id); if (e != null) e.discard(); }
         ACTIVE.clear();
+        SIEGES.clear();
     }
 }
