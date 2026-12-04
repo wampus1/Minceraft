@@ -49,6 +49,8 @@ public final class BoonPillar {
     public static final String ORB_TAG = "minceraft.boon_orb";
     static final int RISE_TICKS = 30, CHIME_TICKS = 160;
     private static final float HEIGHT = 2.2f;
+    /** The models' floor is 1.5 blocks below their centre; SUNK is how far the pillar starts under the floor. */
+    private static final float BASE_LIFT = 1.5f, SUNK = 2.6f;
     private static final Map<UUID, Pillar> PILLARS = new HashMap<>();
 
     static final class Pillar {
@@ -60,11 +62,12 @@ public final class BoonPillar {
         final Map<UUID, Boon> orbs = new HashMap<>();
         final List<Vec3> orbSpots = new ArrayList<>();
         final long born;
-        Display.BlockDisplay column;
+        Display.ItemDisplay column;
         boolean topped;
         Boon looking;
         final List<Display.TextDisplay> labels = new ArrayList<>();
         final List<Display.ItemDisplay> icons = new ArrayList<>();
+        final List<Display.ItemDisplay> arms = new ArrayList<>();
 
         Pillar(UUID owner, ServerLevel level, BlockPos base, List<Boon> options, long born) {
             this.owner = owner; this.level = level; this.base = base; this.options = options; this.born = born;
@@ -97,26 +100,32 @@ public final class BoonPillar {
         Pillar pillar = new Pillar(p.getUUID(), level, spot, options, level.getGameTime());
         // registered before anything spawns: the load hook discards pillar entities it doesn't know about
         PILLARS.put(p.getUUID(), pillar);
-        Display.BlockDisplay column = EntityTypes.BLOCK_DISPLAY.create(level, EntitySpawnReason.TRIGGERED);
+        Display.ItemDisplay column = model(level, "boon_pillar");
         if (column == null) { PILLARS.remove(p.getUUID()); return false; }
-        column.setBlockState(Blocks.POLISHED_DEEPSLATE.defaultBlockState());
         column.setPos(pillar.center());
         // starts sunk into the floor, then rises (interpolated on the client)
-        column.setTransformation(new Transformation(new Vector3f(-0.3f, -HEIGHT, -0.3f), null, new Vector3f(0.6f, HEIGHT, 0.6f), null));
-        column.setViewRange(2f);
+        column.setTransformation(new Transformation(new Vector3f(0, BASE_LIFT - SUNK, 0), null, null, null));
         pillar.column = column;
         spawn(pillar, column);
-        Display.BlockDisplay cap = EntityTypes.BLOCK_DISPLAY.create(level, EntitySpawnReason.TRIGGERED);
-        if (cap != null) {
-            cap.setBlockState(Blocks.CHISELED_DEEPSLATE.defaultBlockState());
-            cap.setPos(pillar.center());
-            cap.setTransformation(new Transformation(new Vector3f(-0.4f, -0.5f, -0.4f), null, new Vector3f(0.8f, 0.4f, 0.8f), null));
-            cap.setViewRange(2f);
-            spawn(pillar, cap);
-        }
         level.playSound(null, spot, SoundEvents.WARDEN_EMERGE, SoundSource.BLOCKS, 0.5f, 1.6f);
         return true;
     }
+
+    /** An item display showing one of the pillar's models (assets/minceraft/items/{@code name}). */
+    private static Display.ItemDisplay model(ServerLevel level, String name) {
+        Display.ItemDisplay d = EntityTypes.ITEM_DISPLAY.create(level, EntitySpawnReason.TRIGGERED);
+        if (d == null) return null;
+        ItemStack stack = new ItemStack(net.minecraft.world.item.Items.DEEPSLATE);
+        stack.set(net.minecraft.core.component.DataComponents.ITEM_MODEL, net.minecraft.resources.Identifier.fromNamespaceAndPath(com.minceraft.Minceraft.MOD_ID, name));
+        d.setItemStack(stack);
+        d.setItemTransform(ItemDisplayContext.FIXED);
+        d.setViewRange(2f);
+        d.setBrightnessOverride(new net.minecraft.util.Brightness(9, 0));
+        return d;
+    }
+
+    /** Yaw that turns an arm model (which renders pointing to +z) toward the orb at angle {@code a}. */
+    static Quaternionf armYaw(double a) { return new Quaternionf().rotationY((float) (Math.PI / 2 - a)); }
 
     private static void spawn(Pillar pillar, Entity e) {
         e.addTag(TAG);
@@ -140,6 +149,13 @@ public final class BoonPillar {
             double a = Math.PI * 2 * i / pillar.options.size() + Math.PI / 2;
             Vec3 spot = new Vec3(c.x + Math.cos(a) * 0.75, c.y + HEIGHT + 0.45, c.z + Math.sin(a) * 0.75);
             pillar.orbSpots.add(spot);
+            Display.ItemDisplay arm = model(level, "boon_pillar_arm");
+            if (arm != null) {
+                arm.setPos(c);
+                arm.setTransformation(new Transformation(new Vector3f(0, BASE_LIFT, 0), armYaw(a), new Vector3f(0.2f, 0.2f, 0.2f), null));
+                spawn(pillar, arm);
+                pillar.arms.add(arm);
+            }
             Display.ItemDisplay icon = EntityTypes.ITEM_DISPLAY.create(level, EntitySpawnReason.TRIGGERED);
             if (icon != null) {
                 icon.setItemStack(new ItemStack(b.icon));
@@ -219,13 +235,16 @@ public final class BoonPillar {
             if (age == 2) {
                 pillar.column.setTransformationInterpolationDelay(0);
                 pillar.column.setTransformationInterpolationDuration(RISE_TICKS);
-                pillar.column.setTransformation(new Transformation(new Vector3f(-0.3f, 0, -0.3f), null, new Vector3f(0.6f, HEIGHT, 0.6f), null));
-                for (Entity e : pillar.parts) {
-                    if (e != pillar.column && e instanceof Display.BlockDisplay cap) {
-                        cap.setTransformationInterpolationDelay(0);
-                        cap.setTransformationInterpolationDuration(RISE_TICKS);
-                        cap.setTransformation(new Transformation(new Vector3f(-0.4f, HEIGHT - 0.1f, -0.4f), null, new Vector3f(0.8f, 0.4f, 0.8f), null));
-                    }
+                pillar.column.setTransformation(new Transformation(new Vector3f(0, BASE_LIFT, 0), null, null, null));
+            }
+            if (pillar.topped && age == RISE_TICKS + 4) {
+                // the arms unfold out of the capital
+                for (int i = 0; i < pillar.arms.size(); i++) {
+                    Display.ItemDisplay arm = pillar.arms.get(i);
+                    double a = Math.PI * 2 * i / pillar.options.size() + Math.PI / 2;
+                    arm.setTransformationInterpolationDelay(0);
+                    arm.setTransformationInterpolationDuration(8);
+                    arm.setTransformation(new Transformation(new Vector3f(0, BASE_LIFT, 0), armYaw(a), null, null));
                 }
             }
             if (age > 2 && age < RISE_TICKS + 2 && age % 4 == 0) {

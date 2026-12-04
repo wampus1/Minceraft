@@ -1064,6 +1064,14 @@ public class MinceraftGameTests {
             var parts = level.getEntitiesOfClass(net.minecraft.world.entity.Entity.class, new net.minecraft.world.phys.AABB(base).inflate(3),
                     e -> e.entityTags().contains(com.minceraft.boon.BoonPillar.ORB_TAG) && !e.isRemoved());
             check(h, parts.size() == 3, "orbs: " + parts.size());
+            // the column and three arms are drawn with the pillar's own models, whose files ship with the mod
+            var models = level.getEntitiesOfClass(net.minecraft.world.entity.Display.ItemDisplay.class, new net.minecraft.world.phys.AABB(base).inflate(3), e -> !e.isRemoved())
+                    .stream().map(e -> e.getItemStack().get(net.minecraft.core.component.DataComponents.ITEM_MODEL)).filter(java.util.Objects::nonNull)
+                    .map(id -> id.getPath()).toList();
+            check(h, models.stream().filter("boon_pillar"::equals).count() == 1 && models.stream().filter("boon_pillar_arm"::equals).count() == 3, "pillar models: " + models);
+            for (String f : new String[] {"items/boon_pillar.json", "items/boon_pillar_arm.json", "models/display/boon_pillar.json",
+                    "models/display/boon_pillar_arm.json", "textures/block/boon_pillar_runes.png", "textures/block/boon_pillar_brass.png"})
+                check(h, MinceraftGameTests.class.getResource("/assets/minceraft/" + f) != null, "missing asset " + f);
             com.minceraft.boon.BoonPillar.remove(p.getUUID());
             com.minceraft.boon.Boons.clearPlayer(p, com.minceraft.boon.Boons.state(p));
             cleanup(h);
