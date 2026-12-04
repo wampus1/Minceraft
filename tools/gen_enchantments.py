@@ -25,27 +25,28 @@ def cost(base, per=0):
     return {"base": base, "per_level_above_first": per}
 
 # id: (supported items, slots, weight, anvil cost, min, max, exclusive group, effects)
+# Low minimum costs, like vanilla's: a table with few bookshelves rolls levels under 10 and must still find these.
 NEW = {
-    "parry":        ("#minecraft:swords", ["mainhand"], 4, 2, 10, 50, None, {}),
-    "lunge":        ("#minecraft:swords", ["mainhand"], 4, 2, 10, 50, None, {}),
-    "cleave":       ("#minecraft:swords", ["mainhand"], 3, 4, 15, 55, None, {}),
-    "timber":       ("#minecraft:axes", ["mainhand"], 4, 2, 10, 50, None, {}),
-    "echo_sense":   ("#minecraft:pickaxes", ["mainhand"], 3, 4, 15, 55, None, {}),
-    "steady":       ("#minecraft:pickaxes", ["mainhand"], 4, 2, 10, 50, None, {}),
-    "unearth":      ("#minecraft:pickaxes", ["mainhand"], 2, 4, 20, 60, None, {}),
-    "ricochet":     ("#minceraft:enchantable/ranged", ["mainhand"], 3, 4, 15, 55, "ranged", {}),
-    "tether":       ("#minceraft:enchantable/ranged", ["mainhand"], 2, 4, 20, 60, "ranged", {}),
-    "pinning":      ("#minecraft:enchantable/bow", ["mainhand"], 3, 4, 15, 55, None, {}),
-    "grapple":      ("#minecraft:enchantable/fishing", ["mainhand"], 3, 4, 15, 55, None, {}),
-    "lanternheart": ("#minecraft:enchantable/head_armor", ["head"], 4, 2, 10, 50, None, {}),
-    "bracing":      ("#minecraft:enchantable/chest_armor", ["chest"], 4, 2, 10, 50, None, {
+    "parry":        ("#minecraft:swords", ["mainhand"], 4, 2, 1, 50, None, {}),
+    "lunge":        ("#minecraft:swords", ["mainhand"], 4, 2, 1, 50, None, {}),
+    "cleave":       ("#minecraft:swords", ["mainhand"], 3, 4, 5, 55, None, {}),
+    "timber":       ("#minecraft:axes", ["mainhand"], 4, 2, 1, 50, None, {}),
+    "echo_sense":   ("#minecraft:pickaxes", ["mainhand"], 3, 4, 5, 55, None, {}),
+    "steady":       ("#minecraft:pickaxes", ["mainhand"], 4, 2, 1, 50, None, {}),
+    "unearth":      ("#minecraft:pickaxes", ["mainhand"], 2, 4, 9, 60, None, {}),
+    "ricochet":     ("#minceraft:enchantable/ranged", ["mainhand"], 3, 4, 5, 55, "ranged", {}),
+    "tether":       ("#minceraft:enchantable/ranged", ["mainhand"], 2, 4, 9, 60, "ranged", {}),
+    "pinning":      ("#minecraft:enchantable/bow", ["mainhand"], 3, 4, 5, 55, None, {}),
+    "grapple":      ("#minecraft:enchantable/fishing", ["mainhand"], 3, 4, 5, 55, None, {}),
+    "lanternheart": ("#minecraft:enchantable/head_armor", ["head"], 4, 2, 1, 50, None, {}),
+    "bracing":      ("#minecraft:enchantable/chest_armor", ["chest"], 4, 2, 1, 50, None, {
         "minecraft:attributes": [{"amount": 0.3, "attribute": "minecraft:knockback_resistance",
                                   "id": "minceraft:enchantment.bracing", "operation": "add_value"}]}),
-    "stride":       ("#minecraft:enchantable/leg_armor", ["legs"], 4, 2, 10, 50, None, {
+    "stride":       ("#minecraft:enchantable/leg_armor", ["legs"], 4, 2, 1, 50, None, {
         "minecraft:attributes": [{"amount": 0.4, "attribute": "minecraft:step_height",
                                   "id": "minceraft:enchantment.stride", "operation": "add_value"}]}),
-    "wallkick":     ("#minecraft:enchantable/foot_armor", ["feet"], 3, 4, 15, 55, None, {}),
-    "sure_foot":    ("#minecraft:enchantable/foot_armor", ["feet"], 4, 2, 10, 50, None, {}),
+    "wallkick":     ("#minecraft:enchantable/foot_armor", ["feet"], 3, 4, 5, 55, None, {}),
+    "sure_foot":    ("#minecraft:enchantable/foot_armor", ["feet"], 4, 2, 1, 50, None, {}),
 }
 
 with zipfile.ZipFile(jar) as z:

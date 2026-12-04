@@ -104,6 +104,7 @@ Costs and payouts can be edited in `config/minceraft.json`.
 Stat enchantments (Protection, Sharpness, Efficiency, Unbreaking, Mending, Fortune and the rest) are gone; they vanish from items you carry. Silk Touch, Loyalty, Riptide, Channeling, Frost Walker, Soul Speed and the curses stay. The new ones come from the enchanting table (from the Enchanting Age), loot and librarians:
 - **Sword:** Parry (right-click to parry the next melee hit and stagger the attacker), Lunge (sneak and swing to dash forward), Cleave (hits chain to a second enemy).
 - **Axe:** Timber (fell whole trees; sneak to cut one log).
+- All the new enchantments show up at an enchanting table even without bookshelves (more bookshelves don't matter much: each has one level).
 - **Pickaxe:** Echo-sense (nearby exposed ore chimes from where it is), Steady (less disturbance), Unearth (stone sometimes drops a small find).
 - **Bow/crossbow:** Ricochet (arrows bounce once), Tether (pull yourself to where your arrow lands), Pinning (bow hits root the target for a second).
 - **Fishing rod:** Grapple (reel in a hook on a block to pull yourself to it).

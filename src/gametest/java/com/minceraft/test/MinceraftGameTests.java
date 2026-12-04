@@ -881,6 +881,23 @@ public class MinceraftGameTests {
         h.succeed();
     }
 
+    /** A bare table (no bookshelves) rolls costs 1-8: every kind of gear must still find a new enchantment there. */
+    @GameTest
+    public void lowLevelTableFindsNewEnchantments(GameTestHelper h) {
+        var reg = h.getLevel().registryAccess().lookupOrThrow(net.minecraft.core.registries.Registries.ENCHANTMENT);
+        var tag = reg.getOrThrow(net.minecraft.tags.EnchantmentTags.IN_ENCHANTING_TABLE);
+        for (var item : new net.minecraft.world.item.Item[] {net.minecraft.world.item.Items.IRON_PICKAXE, net.minecraft.world.item.Items.IRON_SWORD,
+                net.minecraft.world.item.Items.IRON_AXE, net.minecraft.world.item.Items.IRON_HELMET, net.minecraft.world.item.Items.IRON_CHESTPLATE,
+                net.minecraft.world.item.Items.IRON_LEGGINGS, net.minecraft.world.item.Items.IRON_BOOTS, net.minecraft.world.item.Items.BOW,
+                net.minecraft.world.item.Items.CROSSBOW, net.minecraft.world.item.Items.FISHING_ROD, net.minecraft.world.item.Items.BOOK}) {
+            var found = net.minecraft.world.item.enchantment.EnchantmentHelper.getAvailableEnchantmentResults(5,
+                    new net.minecraft.world.item.ItemStack(item), tag.stream());
+            check(h, found.stream().anyMatch(e -> e.enchantment().unwrapKey().map(k -> k.identifier().getNamespace().equals("minceraft")).orElse(false)),
+                    "nothing new at cost 5 for " + item);
+        }
+        h.succeed();
+    }
+
     @GameTest
     public void parryBlocksMeleeHit(GameTestHelper h) {
         ServerPlayer p = player(h, "parrier");

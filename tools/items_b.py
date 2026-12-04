@@ -39,20 +39,7 @@ def warden_catalyst():
     s.put(4, 3, 'sculk', 5); s.put(10, 3, 'sculk', 5); s.put(3, 4, 'sculk', 5)
     s.save('item/warden_catalyst.png')
 
-def heart_token():
-    """A Heart Gift: a heart crystal with a gold clasp."""
-    s = Sprite()
-    s.ramp('heart', '#3d0610', '#6e0c1c', '#a3142a', '#d1233a', '#ef4f5c', '#ffa3a6')
-    s.ramp('gold', '#5a2a04', '#a8650e', '#e0a820', '#fbe164', '#fffbd0')
-    heart = lambda x, y: ellipse(4.9, 5.4, 3.5, 3.4)(x, y) or ellipse(11.1, 5.4, 3.5, 3.4)(x, y) or poly((1.5, 6.2), (14.5, 6.2), (8, 14.2))(x, y)
-    s.fill(heart, 'heart', lit_sphere(7, 6.5, 7.2, 1.2, 5.2))
-    s.outline()
-    for x, y in [(4, 3), (3, 4), (4, 4), (3, 5)]: s.put(x, y, 'heart', 5)
-    s.put(10, 4, 'heart', 5)
-    # clasp where the lobes meet
-    for x, y, t in [(7, 3, 2), (8, 3, 3), (7, 4, 3), (8, 4, 4), (7, 5, 1), (8, 5, 2)]: s.put(x, y, 'gold', t)
-    s.put(7, 2, 'gold', 0); s.put(8, 2, 'gold', 0)
-    s.save('item/heart_token.png')
+# heart_token.png is the vanilla HUD heart, copied by tools/vanilla_heart.py
 
 TIERS = {
     'wood': ['#3b2410', '#5c3a1a', '#7d5428', '#9c6d38', '#b8884a', '#d6ab6a'],
@@ -104,5 +91,5 @@ def repair_kit(tier):
     s.save(f'item/{tier}_repair_kit.png')
 
 if __name__ == '__main__':
-    elder_eye(); warden_catalyst(); heart_token()
+    elder_eye(); warden_catalyst()
     for t in TIERS: repair_kit(t)
