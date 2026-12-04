@@ -57,12 +57,17 @@ Server-wide progression: Iron → Diamond → Redstone → Dimensional → Encha
   - Elder Guardian: the two wing elders are removed when they load, leaving the core-room one. Its lasers are telegraphed with particle lines; the normal laser breaks up to 3 non-monument blocks in its path.
   - Warden: only one boss Warden per 160 blocks (extras despawn on load). The vanilla instant sonic boom is replaced by a 1.5 s telegraphed one, and darkness pulses every 30 s instead of 6 s.
 
-## 6. Caving (worldgen ⏳)
+## 6. Caving ✅
 ### Ore
 Ore placed after carving: 60% of ore not touching air/water/lava is removed; an extra pass adds ~2× ore veins on cave surfaces.
 
 ### Cave shapes and biomes
 Lava tubes, sinkholes/cenotes, honeycomb pockets, column forests, natural bridges, spiral shafts, terraced cascades, collapsed caverns; set pieces (giant geode chamber, waterfall cavern, ribcage cave). Biomes: Root Tangles, Flooded Grottos, Fossil Hollows, Fungal Depths, Magma Tubes, Crystal Caverns. Vanilla geysers (26.2) used as-is.
+
+Implementation notes (✅):
+- Shapes are features in the `local_modifications` step (before ores and structures), so ore and structures fill in around them. Rarity per chunk: lava tube 1/20, honeycomb 1/24, column forest 1/28, collapsed cavern 1/28, natural bridge 1/32, cascades 1/32, spiral shaft 1/36, sinkhole 1/80 (from the surface, never into water), waterfall cavern 1/90, ribcage cave 1/110, geode chamber 1/120. Not in the deep dark. Edit `data/minceraft/worldgen/placed_feature/*.json` in a datapack to tune.
+- One pass per chunk after ores (`underground_decoration`): 60% of ore touching no air/water/lava is turned back into stone/deepslate; then each ore type gets as many extra blocks again on exposed cave rock, in clusters of 2–4, at the depths it already appeared at in that chunk.
+- **Cave biomes are themed zones, not registered biomes.** Fabric can't add Overworld biomes without a third-party library, so the same pass redecorates cave surfaces inside large noise regions, each in its own depth band: Root Tangles (Y 0–60), Flooded Grottos (−30–30), Fossil Hollows (−40–20), Fungal Depths (−20–50), Magma Tubes (−60 to −10), Crystal Caverns (−50–10). F3 still shows the vanilla biome; lush caves, dripstone caves and the deep dark are left alone. Only newly generated chunks change.
 
 ### Disturbance ✅
 - Underground = no sky access and below Y 50. Only **mining natural ore** adds disturbance: ore value (coal/copper 1; iron/redstone/lapis 2; gold 3; emerald 5; diamond 8) × depth (1.0 at Y≥0 → 2.0 at Y −64) × exposure (exposed 1.0, buried 1.5) × light at the ore (1.0 dark → 0.6 at light 15). TNT ×1.25. Shared by players within 48 blocks. Player-placed ore ignored.

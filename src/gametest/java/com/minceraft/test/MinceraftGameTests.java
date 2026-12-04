@@ -946,4 +946,82 @@ public class MinceraftGameTests {
         }
         h.succeed();
     }
+
+    private static void fillBox(net.minecraft.server.level.ServerLevel level, BlockPos a, BlockPos b, net.minecraft.world.level.block.state.BlockState s) {
+        for (BlockPos p : BlockPos.betweenClosed(a, b)) level.setBlock(p, s, 2 | 16);
+    }
+
+    @GameTest(maxTicks = 400)
+    public void caveShapesCarveRock(GameTestHelper h) {
+        var level = h.getLevel();
+        com.minceraft.worldgen.Gen.ignoreSurface = true;
+        var gen = level.getChunkSource().getGenerator();
+        var stone = net.minecraft.world.level.block.Blocks.STONE.defaultBlockState();
+        var air = net.minecraft.world.level.block.Blocks.AIR.defaultBlockState();
+        StringBuilder bad = new StringBuilder();
+        try {
+            int i = 0;
+            for (var shape : com.minceraft.worldgen.CaveShapeFeature.Shape.values()) {
+                BlockPos o = new BlockPos(4_000_008 + i++ * 64, 40, 8);
+                fillBox(level, o.offset(-22, -20, -22), o.offset(22, 20, 22), stone);
+                boolean placed = new com.minceraft.worldgen.CaveShapeFeature(shape).place(level, gen, net.minecraft.util.RandomSource.create(i), o);
+                int open = 0;
+                for (BlockPos p : BlockPos.betweenClosed(o.offset(-22, -20, -22), o.offset(22, 20, 22))) if (!level.getBlockState(p).is(net.minecraft.world.level.block.Blocks.STONE)) open++;
+                if (!placed || open < 60) bad.append(shape).append('=').append(open).append(' ');
+                fillBox(level, o.offset(-22, -20, -22), o.offset(22, 20, 22), air);
+            }
+        } finally {
+            com.minceraft.worldgen.Gen.ignoreSurface = false;
+        }
+        check(h, bad.isEmpty(), "shapes carved too little: " + bad);
+        h.succeed();
+    }
+
+    @GameTest
+    public void buriedOreIsThinnedAndExposedOreDoubled(GameTestHelper h) {
+        var level = h.getLevel();
+        BlockPos o = new BlockPos(4_200_000, 40, 0);
+        var stone = net.minecraft.world.level.block.Blocks.STONE.defaultBlockState();
+        fillBox(level, o, o.offset(15, 15, 15), stone);
+        // a cave through the middle
+        fillBox(level, o.offset(1, 6, 1), o.offset(14, 9, 14), net.minecraft.world.level.block.Blocks.AIR.defaultBlockState());
+        var iron = net.minecraft.world.level.block.Blocks.IRON_ORE.defaultBlockState();
+        int buried = 0;
+        for (int x = 2; x < 14; x += 2) for (int z = 2; z < 14; z += 2) { level.setBlock(o.offset(x, 2, z), iron, 2); buried++; }
+        for (int x = 2; x < 14; x += 3) level.setBlock(o.offset(x, 5, 3), iron, 2); // exposed (floor of the cave)
+        var box = net.minecraft.world.level.levelgen.structure.BoundingBox.fromCorners(o, o.offset(15, 15, 15));
+        int[] r = com.minceraft.worldgen.CavePass.redistributeOres(level, net.minecraft.util.RandomSource.create(7), box, (x, z) -> Integer.MAX_VALUE);
+        check(h, r[0] > buried * 0.3 && r[0] < buried * 0.9, "removed " + r[0] + " of " + buried);
+        check(h, r[1] >= 3, "added only " + r[1]);
+        fillBox(level, o, o.offset(15, 15, 15), net.minecraft.world.level.block.Blocks.AIR.defaultBlockState());
+        h.succeed();
+    }
+
+    @GameTest
+    public void crystalZoneDecoratesCave(GameTestHelper h) {
+        var level = h.getLevel();
+        BlockPos o = new BlockPos(4_400_000, -30, 0);
+        fillBox(level, o, o.offset(15, 10, 15), net.minecraft.world.level.block.Blocks.STONE.defaultBlockState());
+        fillBox(level, o.offset(2, 2, 2), o.offset(13, 8, 13), net.minecraft.world.level.block.Blocks.AIR.defaultBlockState());
+        var box = net.minecraft.world.level.levelgen.structure.BoundingBox.fromCorners(o, o.offset(15, 10, 15));
+        int n = com.minceraft.worldgen.CavePass.decorateZones(level, net.minecraft.util.RandomSource.create(3), box, (x, z) -> Integer.MAX_VALUE,
+                com.minceraft.worldgen.CavePass.Zone.CRYSTAL_CAVERNS);
+        int crystal = 0;
+        for (BlockPos p : BlockPos.betweenClosed(o, o.offset(15, 10, 15))) {
+            var s = level.getBlockState(p);
+            if (s.is(net.minecraft.world.level.block.Blocks.CALCITE) || s.is(net.minecraft.world.level.block.Blocks.AMETHYST_BLOCK)) crystal++;
+        }
+        check(h, n > 20 && crystal > 20, "changed " + n + ", crystal blocks " + crystal);
+        fillBox(level, o, o.offset(15, 10, 15), net.minecraft.world.level.block.Blocks.AIR.defaultBlockState());
+        h.succeed();
+    }
+
+    @GameTest
+    public void caveFeatureJsonDecodes(GameTestHelper h) {
+        var reg = h.getLevel().registryAccess().lookupOrThrow(net.minecraft.core.registries.Registries.PLACED_FEATURE);
+        for (String s : com.minceraft.worldgen.WorldGen.SHAPES)
+            check(h, reg.get(net.minecraft.resources.Identifier.fromNamespaceAndPath("minceraft", s)).isPresent(), "missing placed feature " + s);
+        check(h, reg.get(net.minecraft.resources.Identifier.fromNamespaceAndPath("minceraft", "cave_pass")).isPresent(), "missing cave_pass");
+        h.succeed();
+    }
 }

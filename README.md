@@ -63,6 +63,11 @@ Costs and payouts can be edited in `config/minceraft.json`.
 - **Cave-ins** at 180: natural ceiling blocks crack, then fall and mostly shatter (2–4 damage). They get faster the longer you stay. Your builds are safe: player-placed blocks and anything within 3 blocks of them never fall, and neither does the roof of a 1-wide tunnel you're standing in.
 - The camera shakes during waves and cave-ins. Turn it off with `cameraShake` in `config/minceraft-client.json`.
 
+### Caving: new caves (new chunks only)
+- **Ore:** most ore buried in solid rock is gone (60%), and there's about twice as much on cave walls, floors and ceilings. Explore caves instead of strip-mining.
+- **New shapes:** basalt-lined lava tubes with lava channels, honeycomb pockets, flat caverns full of stone columns, chasms crossed by natural stone bridges, spiral shafts with a ledge winding down to a pool, terraced pools fed by a spring, collapsed caverns full of rubble, and open sinkholes from the surface down to a pool. Rarer set pieces: giant geode chambers, mossy waterfall caverns, and a cave holding a giant skeleton.
+- **Cave zones:** large regions where caves take on a theme at certain depths: **Root Tangles** (rooted dirt, moss, hanging roots), **Flooded Grottos** (flooded low caves, clay, seagrass, dripleaf), **Fossil Hollows** (calcite and bone), **Fungal Depths** (mycelium, mushrooms, small giant mushrooms, shroomlights), **Magma Tubes** (basalt, blackstone, magma, lava dips), **Crystal Caverns** (calcite, amethyst, crystal buds).
+
 ### Caving: deeper monsters
 - Below Y 0, monsters get up to +25% health, +15% damage and +10% speed (full at Y −64).
 - Some become **enhanced**: slightly bigger, with a faint purple aura. The chance is up to 5% from depth plus up to 5% from disturbance, −1% per light source within 12 blocks, capped at 10%. Spawner mobs never are.
