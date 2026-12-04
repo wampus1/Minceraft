@@ -28,7 +28,11 @@ public class VaultGateBlock extends Block {
 
     @Override
     protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player, BlockHitResult hit) {
-        if (player instanceof ServerPlayer sp) sp.sendOverlayMessage(Msg.tr("vault.needs_key").withStyle(ChatFormatting.GOLD));
+        // Bare-handed: the gate is locked. Its keyhole glows soul-blue as a hint of what fits.
+        if (player instanceof ServerPlayer sp) {
+            com.minceraft.util.Fx.locked(sp, net.minecraft.world.phys.Vec3.atCenterOf(pos));
+            com.minceraft.util.Fx.see(sp, net.minecraft.core.particles.ParticleTypes.SOUL_FIRE_FLAME, net.minecraft.world.phys.Vec3.atCenterOf(pos), 5, 0.3, 0.01);
+        }
         return InteractionResult.SUCCESS;
     }
 }

@@ -66,7 +66,6 @@ public final class Durability {
         PlayerRecord rec = MinceraftState.get(player.level().getServer()).player(player);
         long now = player.level().getServer().overworld().getGameTime();
         if (rec.lastWearDeath > 0 && now - rec.lastWearDeath < GRACE_TICKS && now >= rec.lastWearDeath) {
-            Msg.info(player, "durability.grace");
             return 0;
         }
         rec.lastWearDeath = now;
@@ -81,10 +80,10 @@ public final class Durability {
             worn++;
             if (left <= 0) broke++;
         }
-        if (worn > 0) {
-            player.sendSystemMessage(Msg.tr("durability.worn", worn).withStyle(ChatFormatting.GOLD));
-            if (broke > 0) player.sendSystemMessage(Msg.tr("durability.broke", broke).withStyle(ChatFormatting.RED));
-        }
+        // Gear grinding down: a scrape for the wear, a snap for each item that gave out.
+        if (worn > 0) com.minceraft.util.Fx.hear(player, net.minecraft.sounds.SoundEvents.GRINDSTONE_USE, 0.8f, 0.7f);
+        for (int i = 0; i < Math.min(3, broke); i++)
+            com.minceraft.util.Fx.hear(player, net.minecraft.sounds.SoundEvents.ITEM_BREAK, player.getEyePosition(), 0.8f, 0.8f + i * 0.1f);
         return worn;
     }
 

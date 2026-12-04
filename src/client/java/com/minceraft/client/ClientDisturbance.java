@@ -7,6 +7,7 @@ import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.VanillaHudElements;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.resources.Identifier;
 
 /** Draws the disturbance gauge where the hunger bar used to be, and drives camera shake. */
@@ -14,6 +15,8 @@ public final class ClientDisturbance {
     /** Gauge marks. Matches the server defaults; the gauge is full at the collapse threshold. */
     private static final float[] MARKS = {30, 70, 120};
     private static final float MAX = 180;
+
+    private static final Identifier TEX = Identifier.fromNamespaceAndPath("minceraft", "textures/gui/disturbance.png");
 
     private static float value;
     private static boolean visible;
@@ -49,22 +52,20 @@ public final class ClientDisturbance {
                 || mc.gameMode == null || !mc.gameMode.canHurtPlayer()) return;
         int right = g.guiWidth() / 2 + 91;
         int left = right - 81;
-        int y = g.guiHeight() - 39 + 2;
+        int y = g.guiHeight() - 39;
         float frac = Math.min(1f, value / MAX);
-        // frame and background
-        g.fill(left - 1, y - 1, right + 1, y + 6, 0xFF1A1A1A);
-        g.fill(left, y, right, y + 5, 0xFF3A3A3A);
-        int filled = (int) (81 * frac);
-        int color = frac < 30 / MAX ? 0xFF6FA34A : frac < 70 / MAX ? 0xFFD8C039 : frac < 120 / MAX ? 0xFFE0802A : frac < 1 ? 0xFFC83A2A : 0xFF8A1010;
-        int dark = (color & 0xFEFEFE) >> 1 | 0xFF000000;
-        if (filled > 0) {
-            g.fill(left, y, left + filled, y + 5, dark);
-            g.fill(left, y, left + filled, y + 3, color);
+        // Stone trough, then the moss-to-ember fill revealed up to the current level.
+        g.blit(RenderPipelines.GUI_TEXTURED, TEX, left, y, 0, 0, 81, 9, 128, 32);
+        int filled = Math.round(77 * frac);
+        if (filled > 0) g.blit(RenderPipelines.GUI_TEXTURED, TEX, left + 2, y + 3, 2, 13, filled, 4, 128, 32);
+        // At the collapse threshold the channel throbs red.
+        if (frac >= 1) {
+            int a = (int) (0x50 + 0x40 * Math.sin(System.currentTimeMillis() / 160.0));
+            g.fill(left + 2, y + 2, left + 79, y + 7, a << 24 | 0xFF2010);
         }
-        if (frac >= 1 && (System.currentTimeMillis() / 300) % 2 == 0) g.fill(left, y, right, y + 5, 0x40FF2020);
         for (float m : MARKS) {
-            int x = left + (int) (81 * m / MAX);
-            g.fill(x, y - 1, x + 1, y + 6, value >= m ? 0xFF201010 : 0xFFE8E8E8);
+            int x = left + 2 + Math.round(77 * m / MAX) - 1;
+            g.blit(RenderPipelines.GUI_TEXTURED, TEX, x, y, value >= m ? 4 : 0, 20, 3, 9, 128, 32);
         }
     }
 }

@@ -1,6 +1,7 @@
 package com.minceraft.boon;
 
 import com.minceraft.config.ModConfig;
+import com.minceraft.util.Fx;
 import com.minceraft.util.Msg;
 import com.mojang.math.Transformation;
 import net.minecraft.ChatFormatting;
@@ -62,6 +63,8 @@ public final class BoonPillar {
         Display.BlockDisplay column;
         boolean topped;
         Boon looking;
+        final List<Display.TextDisplay> labels = new ArrayList<>();
+        final List<Display.ItemDisplay> icons = new ArrayList<>();
 
         Pillar(UUID owner, ServerLevel level, BlockPos base, List<Boon> options, long born) {
             this.owner = owner; this.level = level; this.base = base; this.options = options; this.born = born;
@@ -112,7 +115,6 @@ public final class BoonPillar {
             spawn(pillar, cap);
         }
         level.playSound(null, spot, SoundEvents.WARDEN_EMERGE, SoundSource.BLOCKS, 0.5f, 1.6f);
-        p.sendOverlayMessage(Msg.tr("boon.pillar_rises").withStyle(ChatFormatting.AQUA));
         return true;
     }
 
@@ -147,6 +149,7 @@ public final class BoonPillar {
                 icon.setPos(spot);
                 icon.setBrightnessOverride(new net.minecraft.util.Brightness(15, 15));
                 spawn(pillar, icon);
+                pillar.icons.add(icon);
             }
             Display.TextDisplay label = EntityTypes.TEXT_DISPLAY.create(level, EntitySpawnReason.TRIGGERED);
             if (label != null) {
@@ -156,6 +159,7 @@ public final class BoonPillar {
                 label.setPos(spot.add(0, 0.45, 0));
                 label.setViewRange(0.5f);
                 spawn(pillar, label);
+                pillar.labels.add(label);
             }
             Interaction hit = EntityTypes.INTERACTION.create(level, EntitySpawnReason.TRIGGERED);
             if (hit != null) {
@@ -246,7 +250,35 @@ public final class BoonPillar {
         }
     }
 
-    /** Show the description of the orb the owner is looking at. */
+    /**
+     * The orb you look at swells and its label unfolds to say what it does; the others shrink back
+     * to just their names.
+     */
+    private static void focus(ServerPlayer owner, Pillar pillar, Boon focused) {
+        for (int i = 0; i < pillar.options.size(); i++) {
+            Boon b = pillar.options.get(i);
+            boolean on = b == focused;
+            int lvl = Boons.nextLevel(pillar.owner, owner.level().getServer(), b);
+            if (i < pillar.labels.size()) {
+                Display.TextDisplay label = pillar.labels.get(i);
+                label.setText(on ? name(b, lvl).copy().append("\n").append(description(b, lvl)) : name(b, lvl));
+                label.setTransformation(new Transformation(new Vector3f(0, on ? 0.15f : 0, 0), null, new Vector3f(on ? 0.55f : 0.5f, on ? 0.55f : 0.5f, 0.5f), null));
+            }
+            if (i < pillar.icons.size()) {
+                Display.ItemDisplay icon = pillar.icons.get(i);
+                icon.setTransformationInterpolationDelay(0);
+                icon.setTransformationInterpolationDuration(4);
+                float sc = on ? 1.15f : 0.9f;
+                icon.setTransformation(new Transformation(null, null, new Vector3f(sc, sc, sc), null));
+            }
+        }
+        if (focused != null) {
+            Vec3 c = pillar.orbSpots.get(pillar.options.indexOf(focused));
+            Fx.hear(owner, SoundEvents.AMETHYST_BLOCK_STEP, c, 0.6f, 1.6f);
+        }
+    }
+
+    /** Track which orb the owner is looking at. */
     private static void look(ServerPlayer owner, Pillar pillar) {
         Vec3 eye = owner.getEyePosition();
         Vec3 dir = owner.getViewVector(1f);
@@ -259,10 +291,7 @@ public final class BoonPillar {
             double dot = to.normalize().dot(dir);
             if (dot > bestScore) { bestScore = dot; best = pillar.options.get(i); }
         }
-        if (best != null) {
-            int lvl = Boons.nextLevel(pillar.owner, owner.level().getServer(), best);
-            owner.sendOverlayMessage(name(best, lvl).copy().append(Component.literal(" - ").withStyle(ChatFormatting.DARK_GRAY)).append(description(best, lvl)));
-        }
+        if (best != pillar.looking) focus(owner, pillar, best);
         pillar.looking = best;
     }
 
@@ -272,7 +301,8 @@ public final class BoonPillar {
             Boon b = pillar.orbs.get(hit.getUUID());
             if (b == null) continue;
             if (!pillar.owner.equals(p.getUUID())) {
-                p.sendOverlayMessage(Msg.tr("boon.not_yours").withStyle(ChatFormatting.RED));
+                // Someone else's pillar: the orb won't budge.
+                Fx.deny(p, hit.position().add(0, 0.3, 0));
                 return true;
             }
             Vec3 c = pillar.center();

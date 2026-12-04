@@ -9,24 +9,15 @@ import net.minecraft.network.chat.Style;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.item.ItemStack;
 
-/** Small helpers for chat messages and giving items. */
+/**
+ * Translation and item helpers. There are deliberately no chat helpers: features speak through
+ * sounds and particles ({@link Fx}), not text.
+ */
 public final class Msg {
     private Msg() {}
 
     public static MutableComponent tr(String key, Object... args) {
         return Component.translatable("minceraft." + key, args);
-    }
-
-    public static void info(ServerPlayer p, String key, Object... args) {
-        p.sendSystemMessage(tr(key, args).withStyle(ChatFormatting.GRAY));
-    }
-
-    public static void good(ServerPlayer p, String key, Object... args) {
-        p.sendSystemMessage(tr(key, args).withStyle(ChatFormatting.GREEN));
-    }
-
-    public static void bad(ServerPlayer p, String key, Object... args) {
-        p.sendSystemMessage(tr(key, args).withStyle(ChatFormatting.RED));
     }
 
     public static MutableComponent button(String key, String command, ChatFormatting color) {

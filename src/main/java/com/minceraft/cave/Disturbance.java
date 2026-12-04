@@ -104,12 +104,17 @@ public final class Disturbance {
             }
         }
         if (before < cfg.collapseThreshold * 0.9 && now >= cfg.collapseThreshold * 0.9 && now < cfg.collapseThreshold) {
+            // The ceiling groans: heavy dust and creaking stone.
             rumble(p, 0.4f);
-            p.sendOverlayMessage(Msg.tr("cave.collapse_warning").withStyle(ChatFormatting.GOLD));
+            dust(p, 60);
+            com.minceraft.util.Fx.hear(p, SoundEvents.POINTED_DRIPSTONE_LAND, p.getEyePosition().add(0, 3, 0), 1.0f, 0.5f);
+            shake(p, 0.35f);
         }
         if (before < cfg.collapseThreshold && now >= cfg.collapseThreshold) {
-            p.sendOverlayMessage(Msg.tr("cave.collapse").withStyle(ChatFormatting.RED));
             rumble(p, 0.3f);
+            dust(p, 90);
+            com.minceraft.util.Fx.hear(p, SoundEvents.GRAVEL_FALL, p.getEyePosition().add(0, 3, 0), 1.0f, 0.6f);
+            com.minceraft.util.Fx.hear(p, SoundEvents.GENERIC_EXPLODE, p.getEyePosition().add(p.getLookAngle().scale(-10)), 0.4f, 0.5f);
             shake(p, 0.8f);
         }
     }
@@ -149,7 +154,9 @@ public final class Disturbance {
                         rec.wavesFired = 0;
                         state.setDirty();
                         SKY_TICKS.remove(p.getUUID());
-                        Msg.info(p, "cave.calm");
+                        // Fresh air: the weight lifts with a soft breath of wind.
+                        com.minceraft.util.Fx.hear(p, SoundEvents.BREEZE_IDLE_AIR, 0.5f, 0.8f);
+                        com.minceraft.util.Fx.see(p, ParticleTypes.CLOUD, p.position().add(0, 1, 0), 6, 0.6, 0.02);
                     }
                 } else {
                     SKY_TICKS.remove(p.getUUID());

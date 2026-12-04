@@ -44,7 +44,8 @@ public class ShrineBlock extends BaseEntityBlock {
     public @Nullable BlockState getStateForPlacement(BlockPlaceContext ctx) {
         if (!canStandAt(ctx.getLevel(), ctx.getClickedPos())) {
             if (ctx.getPlayer() instanceof ServerPlayer sp) {
-                sp.sendOverlayMessage(Msg.tr("shrine.bad_spot", ModConfig.get().shrine.minY).withStyle(ChatFormatting.RED));
+                // It won't settle here: smoke where you tried to put it.
+                com.minceraft.util.Fx.deny(sp, net.minecraft.world.phys.Vec3.atCenterOf(ctx.getClickedPos()));
             }
             return null;
         }

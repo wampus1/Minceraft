@@ -89,20 +89,20 @@ public final class CookingMenu extends ChestMenu {
         for (int s : FOOD) {
             ItemStack st = box.getItem(s);
             if (st.isEmpty()) continue;
-            if (!Meals.isIngredient(st)) { Msg.bad(player, "pot.not_food", st.getHoverName()); return; }
-            if (!seen.add(st.getItem())) { Msg.bad(player, "pot.duplicate"); return; }
+            if (!Meals.isIngredient(st)) { fizzle(); return; }
+            if (!seen.add(st.getItem())) { fizzle(); return; }
             foods.add(st.getItem());
         }
-        if (foods.size() < Meals.MIN) { Msg.bad(player, "pot.too_few", Meals.MIN); return; }
+        if (foods.size() < Meals.MIN) { fizzle(); return; }
         int seasonings = 0;
         for (int s : SEASON) {
             ItemStack st = box.getItem(s);
             if (st.isEmpty()) continue;
-            if (!Meals.isSeasoning(st)) { Msg.bad(player, "pot.not_seasoning", st.getHoverName()); return; }
+            if (!Meals.isSeasoning(st)) { fizzle(); return; }
             seasonings += st.getCount();
         }
-        if (seasonings < foods.size()) { Msg.bad(player, "pot.need_seasoning", foods.size()); return; }
-        if (!box.getItem(PLATTER).is(ModItems.PLATTER)) { Msg.bad(player, "pot.need_platter"); return; }
+        if (seasonings < foods.size()) { fizzle(); return; }
+        if (!box.getItem(PLATTER).is(ModItems.PLATTER)) { fizzle(); return; }
 
         for (int s : FOOD) if (!box.getItem(s).isEmpty()) box.getItem(s).shrink(1);
         int left = foods.size();
@@ -118,6 +118,14 @@ public final class CookingMenu extends ChestMenu {
         level.playSound(null, pot, SoundEvents.BUBBLE_COLUMN_BUBBLE_POP, SoundSource.BLOCKS, 1f, 0.8f);
         level.playSound(null, pot, SoundEvents.CAMPFIRE_CRACKLE, SoundSource.BLOCKS, 1f, 1f);
         level.sendParticles(ParticleTypes.CAMPFIRE_COSY_SMOKE, pot.getX() + 0.5, pot.getY() + 1, pot.getZ() + 0.5, 3, 0.15, 0.1, 0.15, 0.01);
+    }
+
+    /** The mix is wrong: the pot hisses and belches smoke. Players work out recipes by trying. */
+    private void fizzle() {
+        ServerLevel level = (ServerLevel) player.level();
+        level.playSound(null, pot, SoundEvents.FIRE_EXTINGUISH, SoundSource.BLOCKS, 0.6f, 1.4f);
+        level.sendParticles(ParticleTypes.LARGE_SMOKE, pot.getX() + 0.5, pot.getY() + 1, pot.getZ() + 0.5, 5, 0.15, 0.1, 0.15, 0.01);
+        com.minceraft.util.Fx.deny(player, net.minecraft.world.phys.Vec3.atCenterOf(pot).add(0, 0.6, 0));
     }
 
     @Override

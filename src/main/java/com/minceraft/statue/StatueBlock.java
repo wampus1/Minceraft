@@ -75,6 +75,13 @@ public final class StatueBlock extends HorizontalDirectionalBlock {
         StatueBuilder.animate(level, pos, SPIN_TICKS);
         if (random.nextInt(3) == 0)
             level.sendParticles(ParticleTypes.HEART, pos.getX() + 0.5, pos.getY() + 1.0, pos.getZ() + 0.5, 1, 0.25, 0.1, 0.25, 0.0);
+        // Players whose heart gift is ready see the heart throb for them.
+        var data = com.minceraft.data.MinceraftState.get(level.getServer());
+        for (ServerPlayer p : level.players()) {
+            if (p.distanceToSqr(pos.getX() + 0.5, pos.getY(), pos.getZ() + 0.5) > 32 * 32 || !data.player(p).giftReady()) continue;
+            com.minceraft.util.Fx.see(p, ParticleTypes.HEART, net.minecraft.world.phys.Vec3.atCenterOf(pos).add(0, 0.2, 0), 3, 0.3, 0.02);
+            com.minceraft.util.Fx.hear(p, net.minecraft.sounds.SoundEvents.WARDEN_HEARTBEAT, net.minecraft.world.phys.Vec3.atCenterOf(pos), 0.25f, 1.6f);
+        }
         level.scheduleTick(pos, this, SPIN_TICKS);
     }
 

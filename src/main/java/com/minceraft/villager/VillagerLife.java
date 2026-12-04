@@ -107,7 +107,7 @@ public final class VillagerLife {
         ServerLevel level = (ServerLevel) villager.level();
         level.sendParticles(ParticleTypes.HAPPY_VILLAGER, villager.getX(), villager.getY() + 1.2, villager.getZ(), 15, 0.4, 0.5, 0.4, 0);
         level.playSound(null, villager.blockPosition(), SoundEvents.VILLAGER_CELEBRATE, SoundSource.NEUTRAL, 1f, 1f);
-        Msg.good(player, "villager.cured");
+        com.minceraft.util.Fx.delivered(player, 1);
     }
 
     // ---------------------------------------------------------------- tick

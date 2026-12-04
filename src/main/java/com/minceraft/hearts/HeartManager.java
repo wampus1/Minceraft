@@ -49,6 +49,7 @@ public final class HeartManager {
     private HeartManager() {}
 
     public static void init() {
+        HeartTransfers.init();
         ServerLifecycleEvents.SERVER_STARTED.register(server -> {
             if (ModConfig.get().hearts.keepInventory) {
                 server.getGameRules().set(GameRules.KEEP_INVENTORY, true, server);
@@ -115,8 +116,13 @@ public final class HeartManager {
         if (!cfg.combatLogPenalty || player.isDeadOrDying()) return;
         Hit last = LAST_PVP_HIT.get(player.getUUID());
         if (last != null && player.level().getGameTime() - last.time <= cfg.combatTagSeconds * 20L) {
-            server.getPlayerList().broadcastSystemMessage(
-                    Msg.tr("hearts.combat_logged", player.getDisplayName()).withStyle(ChatFormatting.RED), false);
+            // Logging out mid-fight is punished where everyone can see it: a bolt from the sky.
+            net.minecraft.world.entity.LightningBolt bolt = net.minecraft.world.entity.EntityTypes.LIGHTNING_BOLT.create(player.level(), net.minecraft.world.entity.EntitySpawnReason.TRIGGERED);
+            if (bolt != null) {
+                bolt.setVisualOnly(true);
+                bolt.setPos(player.position());
+                player.level().addFreshEntity(bolt);
+            }
             handleDeath(server, player.getUUID(), last.attacker, true);
         }
     }
@@ -131,7 +137,7 @@ public final class HeartManager {
         if (!wasAtFloor) {
             changeHearts(server, victimId, -1);
             ServerPlayer online = server.getPlayerList().getPlayer(victimId);
-            if (online != null && !combatLog) Msg.bad(online, "hearts.lost_on_death", victim.maxHearts);
+            if (online != null && !combatLog) com.minceraft.util.Fx.heartLost(online);
         }
         LAST_PVP_HIT.remove(victimId);
 
@@ -143,12 +149,11 @@ public final class HeartManager {
             PlayerRecord k = state.player(killerId);
             if (k != null && k.maxHearts > cfg.minHearts) {
                 changeHearts(server, killerId, -1);
-                if (killer != null) Msg.bad(killer, "hearts.lost_on_kill", k.maxHearts);
+                if (killer != null) com.minceraft.util.Fx.heartLost(killer);
             }
         }
         if (killer != null) {
             killer.addEffect(new MobEffectInstance(MobEffects.RESISTANCE, cfg.killerResistanceSeconds * 20, cfg.killerResistanceAmplifier));
-            if (selfDefense) Msg.info(killer, "hearts.self_defense");
         }
     }
 
@@ -196,6 +201,7 @@ public final class HeartManager {
 
     private static void tick(MinecraftServer server) {
         if (server.getTickCount() % 20 != 0) return;
+        HeartTransfers.tick(server);
         ModConfig.Hearts cfg = ModConfig.get().hearts;
         MinceraftState state = MinceraftState.get(server);
         String today = LocalDate.now().toString();
@@ -211,7 +217,11 @@ public final class HeartManager {
                 r.countedToday = true;
                 boolean wasReady = r.giftReady();
                 if (r.activeDaysSinceGift >= 0) r.activeDaysSinceGift++;
-                if (!wasReady && r.giftReady()) Msg.good(p, "gift.ready");
+                if (!wasReady && r.giftReady()) {
+                    // Your gift is ready: a bell somewhere and a few hearts drifting off you.
+                    com.minceraft.util.Fx.hear(p, net.minecraft.sounds.SoundEvents.BELL_RESONATE, 0.5f, 1.4f);
+                    com.minceraft.util.Fx.see(p, net.minecraft.core.particles.ParticleTypes.HEART, p.position().add(0, 1.8, 0), 4, 0.4, 0.05);
+                }
             }
         }
         state.setDirty();

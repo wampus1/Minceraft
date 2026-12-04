@@ -252,6 +252,8 @@ public final class ElderBoss implements Bosses.Controller {
             minion.addTag(com.minceraft.mobs.EnhancedData.NO_ENHANCE);
             level.addFreshEntity(minion);
         }
-        for (ServerPlayer p : BossUtil.playersNear(g, RANGE)) p.sendOverlayMessage(Msg.tr("boss.elder.summon"));
+        // The elder's ghostly face looms at everyone nearby as it calls its brood.
+        for (ServerPlayer p : BossUtil.playersNear(g, RANGE))
+            p.connection.send(new net.minecraft.network.protocol.game.ClientboundGameEventPacket(net.minecraft.network.protocol.game.ClientboundGameEventPacket.GUARDIAN_ELDER_EFFECT, 1.0f));
     }
 }

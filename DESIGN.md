@@ -5,6 +5,9 @@ All numbers are defaults; they live in `config/minceraft.json`.
 
 ---
 
+## 0. Show, don't tell
+Features never send chat or action-bar text. Outcomes are conveyed with sounds and particles (`util/Fx`): deny = vault clunk + smoke, locked by age = chain rattle + large smoke, success = chime + sparkles, heart lost = break + damage marks, heart gained = pling + hearts. The age name title on an age change and the duel invitation (needs a reply) are the only text. Boons are shown as a HUD icon row (`BoonHud` payload → `ClientBoons`).
+
 ## 1. Hearts and PvP ✅
 - Start 10 max hearts, cap 10, floor 3. Keep inventory on death (game rule set on server start).
 - Any death: −1 max heart (nothing at the floor).
@@ -15,14 +18,14 @@ All numbers are defaults; they live in `config/minceraft.json`.
 ## 2. Statue of the Ages ✅
 Op-built at spawn (`/minceraft statue`, `StatueBuilder`): a 5×5×8 robed stone-brick figure on a plinth holding out the statue block, which renders as a spinning, bobbing Heart Token display. The figure and heart are unbreakable in survival. Right-click the heart opens a chest-style menu:
 - **Heart Gift**: every 3 *active days* (calendar day with ≥5 min online) a player can make a Heart Gift item worth +2 max hearts. The maker can't use it; it can be traded; it fades once the maker's next gift is available.
-- **Give hearts**: offer 1 (left-click) or 2 (right-click) of your own max hearts to a player within 8 blocks of the statue; they accept in chat. Floor and cap enforced.
+- **Give hearts**: offer 1 (left-click) or 2 (right-click) of your own max hearts to a player within 8 blocks of the statue; the offered heart floats over the giver (an ItemDisplay that follows them) and the receiver right-clicks the giver to take it; it fades after 60 s. Floor and cap enforced. A combat log strikes visual-only lightning where the player was.
 - **Contribute to the next age** (§4)
 - **Collect items**: duel stakes owed to offline players, age payouts.
 
 ## 3. Duels ✅
 - `/duel <player> [hearts] [items]`, `/duel accept|deny|forfeit`. Request expires after 30 s.
 - Item wagers: each side fills a one-row stake chest; closing it locks the stakes.
-- 3 s countdown with titles. Lethal damage from the opponent drops the loser to 1 HP (Resistance V 5 s) instead of killing them. No hearts are lost to each other except the wager.
+- 3 s countdown with number titles, then a horn. The winner gets fireworks; no result text. Lethal damage from the opponent drops the loser to 1 HP (Resistance V 5 s) instead of killing them. No hearts are lost to each other except the wager.
 - Ends on defeat, forfeit, logout (= loss), 10 min (draw) or 100+ blocks apart (draw). Draws return stakes. If the winner is at the cap, wagered hearts go back to the loser.
 - Third parties hitting a duelist follow normal PvP rules.
 
@@ -75,7 +78,7 @@ Implementation notes (✅):
 - Thresholds: 30 / 70 / 120 → waves (each once per trip); 180 → collapse.
 - **Waves**: 10 + 4×stage mobs, +6 per extra player. Mobs dig out of the ground over ~15 s, 12–40 blocks away, spread ≥6 apart, with a 2 s crack warning. They always know where the nearest underground player is. Survivors burrow back after 5 min. Clearing a wave gives 1/2/3 Deep Shards to participants.
 - **Collapse**: natural ceiling blocks within 24 blocks crack for 1.5 s then fall (2–4 damage); 80% shatter, 20% land. Never ore, player-placed blocks, or blocks within 3 of a player-placed full block, or into a 1-wide tunnel a player is in. Rate rises the longer you stay.
-- HUD gauge above the hotbar with threshold marks; escalating rumble/dust/camera-shake cues (shake toggleable, subtitles).
+- HUD gauge (stone trough sprite, moss→ember fill, iron rivet marks) above the hotbar; escalating rumble/dust/camera-shake cues (shake toggleable, subtitles).
 
 ### Mobs ✅
 - Depth scaling Y 0 → −64: up to +25% health, +15% damage, +10% speed.
@@ -91,7 +94,7 @@ Implementation notes (✅):
 - A player is bound to the first shrine that gives them a boon; unbound players are served by the nearest fuelled shrine around them.
 - Beacon-like: needs clear sky and Y ≥ 63. 16 shard sockets plus a catalyst slot in its own screen (`ShrineMenu`/`ShrineScreen`, with a countdown bar); glowstone → 5 min interval, redstone → 15 min, default 10.
 - Affects players ≥20 below it, no sky, within 400 blocks. Ticks only while someone eligible is in range; 1 shard per tick, every eligible player gets a pick.
-- **Boon pillar**: rises 8–20 blocks away on reachable floor (prefers dark), directional chime, glows. Three orbs; look to read, right-click to take. Owner-only; one pending pillar per player (extra picks queue); re-rises with the same options if you walk 48+ away.
+- **Boon pillar**: rises 8–20 blocks away on reachable floor (prefers dark), directional chime, glows. Three orbs; the one you look at swells and its label unfolds to show what it does; right-click to take. Owner-only; one pending pillar per player (extra picks queue); re-rises with the same options if you walk 48+ away.
 - Boons (I/II/III): Steady Hands, Greed, Lantern-bearer, Second Wind, Prospector, Bulwark, Stoneskin, Keen Ears, Tough Hide, Fleet, Sure Grip, Iron Stomach, Seasoned, Deep Lungs, Bracing (numbers as in the chat spec). Prospector outlines and Keen Ears glows are only visible to their owner.
 - Boons cap 16; duplicates upgrade I→III. Leaving the area suspends them; returning restores them. Cleared on death or when the shrine runs dry.
 

@@ -226,18 +226,18 @@ public final class AgeManager {
         List<ItemStack> items = state(player.level().getServer()).takeClaims(player.getUUID());
         if (items.isEmpty()) return;
         for (ItemStack s : items) Msg.give(player, s);
-        Msg.good(player, "claim.delivered", items.size());
-        player.level().playSound(null, player.blockPosition(), SoundEvents.ITEM_PICKUP, SoundSource.PLAYERS, 0.6f, 1.0f);
+        com.minceraft.util.Fx.delivered(player, items.size());
     }
 
     private static void announce(MinecraftServer server, Age age) {
         Component title = name(age).copy().withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD);
-        server.getPlayerList().broadcastSystemMessage(Msg.tr("age.began", name(age)).withStyle(ChatFormatting.GOLD), false);
         for (ServerPlayer p : server.getPlayerList().getPlayers()) {
             p.connection.send(new ClientboundSetTitlesAnimationPacket(10, 70, 20));
             p.connection.send(new ClientboundSetTitleTextPacket(title));
-            p.connection.send(new ClientboundSetSubtitleTextPacket(Msg.tr("age.subtitle")));
+            p.connection.send(new ClientboundSetSubtitleTextPacket(Component.empty()));
             p.level().playSound(null, p.blockPosition(), SoundEvents.END_PORTAL_SPAWN, SoundSource.MASTER, 0.6f, 1.0f);
+            com.minceraft.util.Fx.hear(p, SoundEvents.UI_TOAST_CHALLENGE_COMPLETE, 0.8f, 1.0f);
+            com.minceraft.util.Fx.see(p, net.minecraft.core.particles.ParticleTypes.TOTEM_OF_UNDYING, p.position().add(0, 1.5, 0), 60, 1.2, 0.4);
         }
     }
 }

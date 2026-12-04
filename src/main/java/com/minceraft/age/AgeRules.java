@@ -27,7 +27,6 @@ public final class AgeRules {
             Blocks.OBSERVER, Blocks.PISTON, Blocks.STICKY_PISTON, Blocks.POWERED_RAIL, Blocks.DETECTOR_RAIL, Blocks.ACTIVATOR_RAIL,
             Blocks.DISPENSER, Blocks.DROPPER, Blocks.HOPPER, Blocks.CRAFTER);
 
-    private static final Map<UUID, Long> LAST_HINT = new HashMap<>();
 
     private AgeRules() {}
 
@@ -96,12 +95,11 @@ public final class AgeRules {
         return addition.has(DataComponents.STORED_ENCHANTMENTS) || addition.isEnchanted();
     }
 
-    /** Shows a short "locked until ..." message, at most once every 3 seconds. */
+    /**
+     * Something is locked behind a later age: a chain rattle and a puff of smoke where the player
+     * is reaching. No text; players learn what each age opens by trying.
+     */
     public static void hint(ServerPlayer player, String key, Age unlockedBy) {
-        long now = player.level().getGameTime();
-        Long last = LAST_HINT.get(player.getUUID());
-        if (last != null && now - last < 60) return;
-        LAST_HINT.put(player.getUUID(), now);
-        player.sendOverlayMessage(Msg.tr(key, AgeManager.name(unlockedBy)).withStyle(ChatFormatting.RED));
+        com.minceraft.util.Fx.locked(player, player.getEyePosition().add(player.getLookAngle().scale(1.5)));
     }
 }

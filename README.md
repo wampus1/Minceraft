@@ -16,6 +16,8 @@ On first start the server writes `config/minceraft.json`; every number in it can
 
 ## What's in it so far
 
+Minceraft shows rather than tells: features don't post chat messages. You learn what happened from sounds, particles and the world. A chain rattle and smoke mean something is locked behind a later age; a dull clunk means "no"; a chime means it worked. Your boons sit as icons in the top-left corner and dim when they're inactive. Duel invitations are the one exception, because another player has to answer them.
+
 ### Hearts
 - Everyone starts with **10 max hearts**; the cap is 10 and the floor is 3.
 - **You keep your inventory when you die**, but lose 1 max heart (nothing happens at the floor).
@@ -26,7 +28,7 @@ On first start the server writes `config/minceraft.json`; every number in it can
 ### The Statue of the Ages
 An operator raises it at spawn with `/minceraft statue` (or from the Operator Utilities creative tab): a robed stone figure on a plinth, 5 blocks wide and 8 tall, holding a floating heart out in front of it. Survival players can't break it. Right-click the heart to:
 - **Make a Heart Gift** once every 3 *active days* (a day you play 5+ minutes). The gift gives another player +2 max hearts. You can't use your own, and it fades when your next gift is ready.
-- **Give hearts** to a player standing at the statue (they must accept).
+- **Give hearts** to a player at the statue. The heart floats over your head; they take it by right-clicking you (or `/hearts accept`). If it's ignored it fades after a minute. While your heart gift is ready, the statue's heart throbs for you.
 - **See the current age and contribute** to the next one.
 - **Collect items** waiting for you. (They're also handed over automatically when you log in.)
 
@@ -58,7 +60,7 @@ Costs and payouts can be edited in `config/minceraft.json`.
 ### Caving: disturbance
 - Underground (below Y 50 with no sky), **mining ore makes noise**. Rarer, deeper, buried and darker ore is louder; blasting it with TNT is louder still. Nearby underground players share it. Player-placed ore makes none.
 - Disturbance **never fades** while you're down there. Stand under open sky for 10 seconds to reset it.
-- A gauge sits where the hunger bar was, with marks at **30 / 70 / 120** (waves) and full at **180** (cave-ins).
+- A stone gauge sits where the hunger bar was, with marks at **30 / 70 / 120** (waves) and full at **180** (cave-ins).
 - **Waves:** monsters dig up out of the floor 12–40 blocks away over about 15 seconds. Cracking ground and a dig sound warn you first. They always know where the nearest underground player is. A wave is 10 + 4 per stage, +6 per extra player. Clear it to earn 1/2/3 **Deep Shards**; survivors burrow away after 5 minutes.
 - **Cave-ins** at 180: natural ceiling blocks crack, then fall and mostly shatter (2–4 damage). They get faster the longer you stay. Your builds are safe: player-placed blocks and anything within 3 blocks of them never fall, and neither does the roof of a 1-wide tunnel you're standing in.
 - The camera shakes during waves and cave-ins. Turn it off with `cameraShake` in `config/minceraft-client.json`.
@@ -122,7 +124,7 @@ Stat enchantments (Protection, Sharpness, Efficiency, Unbreaking, Mending, Fortu
 | Command | Who | |
 |---|---|---|
 | `/hearts [player]` | everyone | Show max hearts and gift status |
-| `/hearts accept\|deny` | everyone | Answer a heart transfer |
+| `/hearts accept\|deny` | everyone | Take or refuse the heart someone is offering you |
 | `/minceraft statue` | ops | Build the statue just in front of you, facing you |
 | `/minceraft hearts <player> <n>` | ops | Set someone's max hearts |
 | `/minceraft resetgift <player>` | ops | Make someone's heart gift available |

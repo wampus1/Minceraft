@@ -124,24 +124,25 @@ public final class StatueMenu extends ButtonMenu {
     private void makeGift() {
         PlayerRecord r = state().player(viewer);
         if (!r.giftReady()) {
-            Msg.bad(viewer, "gift.not_ready", r.giftDaysRemaining());
+            // Not yet: the heart stays dim and the statue refuses.
+            com.minceraft.util.Fx.deny(viewer, net.minecraft.world.phys.Vec3.atCenterOf(statuePos));
             return;
         }
         r.giftSerial++;
         r.activeDaysSinceGift = 0;
         state().setDirty();
         Msg.give(viewer, HeartTokenItem.create(viewer, r.giftSerial));
-        Msg.good(viewer, "gift.made");
         viewer.level().playSound(null, statuePos, SoundEvents.AMETHYST_BLOCK_RESONATE, SoundSource.BLOCKS, 1.0f, 1.0f);
         viewer.level().playSound(null, statuePos, SoundEvents.BEACON_POWER_SELECT, SoundSource.BLOCKS, 0.6f, 1.6f);
+        viewer.level().sendParticles(net.minecraft.core.particles.ParticleTypes.HEART, statuePos.getX() + 0.5, statuePos.getY() + 0.8, statuePos.getZ() + 0.5, 8, 0.3, 0.3, 0.3, 0.05);
     }
 
     private void claim() {
         List<ItemStack> items = state().takeClaims(viewer.getUUID());
-        if (items.isEmpty()) { Msg.info(viewer, "claim.none"); return; }
+        if (items.isEmpty()) { com.minceraft.util.Fx.deny(viewer, net.minecraft.world.phys.Vec3.atCenterOf(statuePos)); return; }
         for (ItemStack s : items) Msg.give(viewer, s);
-        Msg.good(viewer, "claim.done", items.size());
-        viewer.level().playSound(null, viewer.blockPosition(), SoundEvents.ITEM_PICKUP, SoundSource.PLAYERS, 0.6f, 1.0f);
+        com.minceraft.util.Fx.delivered(viewer, items.size());
+        viewer.level().playSound(null, statuePos, SoundEvents.VAULT_EJECT_ITEM, SoundSource.BLOCKS, 0.8f, 1.0f);
     }
 
     /** Used by Component-only callers that want the menu title. */

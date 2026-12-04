@@ -4,6 +4,7 @@
 - Design source of truth: `DESIGN.md`.
 - Server logic in `src/main`, client-only code in `src/client`. GameTests in `src/gametest` (`./gradlew runGameTest`).
 - Prefer server-driven UI (vanilla chest menus via `statue/ButtonMenu`) for simple choices; real containers (e.g. the shrine) get a custom `AbstractContainerScreen` in `src/client`. Use vanilla sounds/particles/textures so visuals match Minecraft.
+- Show, don't tell: never send players chat or action-bar text. Use `util/Fx` cues (deny, locked, good, heartLost, ...) or in-world displays; a test fails if `Msg.info/good/bad` come back.
 - All tunable numbers live in `config/ModConfig.java` (written to `config/minceraft.json`).
 - Player state that must work while players are offline lives in `data/MinceraftState` (world SavedData), not entity attachments.
 - 26.x API gotchas: `Identifier` (not ResourceLocation), blocks have no `codec()`, `Items.DYE.pick(DyeColor.X)`, `ServerPlayer.drop(stack, bool, Prediction)`, mock players in tests need `markClientLoaded` via reflection.

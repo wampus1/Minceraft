@@ -73,6 +73,7 @@ public final class Boons {
     private Boons() {}
 
     public static void init() {
+        BoonHud.init();
         UseEntityCallback.EVENT.register((player, level, hand, entity, hit) -> {
             if (level.isClientSide() || !(player instanceof ServerPlayer sp) || !entity.entityTags().contains(BoonPillar.ORB_TAG)) return InteractionResult.PASS;
             BoonPillar.claim(sp, entity);
@@ -92,7 +93,6 @@ public final class Boons {
                 BoonState st = state(p);
                 if (!st.isEmpty()) {
                     clearPlayer(p, st);
-                    p.sendSystemMessage(Msg.tr("boon.lost_death").withStyle(ChatFormatting.DARK_AQUA));
                 }
             } else if (source.getEntity() instanceof ServerPlayer killer && entity instanceof Enemy) {
                 seasoned(killer, entity);
@@ -128,7 +128,9 @@ public final class Boons {
         if (st.total() + st.queued >= ModConfig.get().shrine.boonCap || rollOptions(p, st).isEmpty()) return;
         if (st.shrine.isEmpty()) {
             st.shrine = shrine.key();
-            p.sendSystemMessage(Msg.tr("boon.bound").withStyle(ChatFormatting.DARK_AQUA));
+            // Bound: the shrine's hum reaches down to you.
+            com.minceraft.util.Fx.hear(p, net.minecraft.sounds.SoundEvents.BEACON_ACTIVATE, 0.8f, 0.7f);
+            com.minceraft.util.Fx.burst(p.level(), net.minecraft.core.particles.ParticleTypes.END_ROD, p.position().add(0, 1, 0), 12, 0.4, 0.05);
         }
         st.queued++;
         dirty(p.level().getServer());
@@ -181,7 +183,7 @@ public final class Boons {
         st.queued = Math.max(0, st.queued - 1);
         st.options.clear();
         dirty(p.level().getServer());
-        p.sendSystemMessage(Msg.tr("boon.taken", BoonPillar.name(b, lvl)).withStyle(ChatFormatting.DARK_AQUA));
+        tookFx(p, lvl);
         update(p);
     }
 
@@ -207,7 +209,7 @@ public final class Boons {
             ServerPlayer p = server.getPlayerList().getPlayer(UUID.fromString(e.getKey()));
             if (p != null) {
                 clearPlayer(p, st);
-                p.sendSystemMessage(Msg.tr(messageKey).withStyle(ChatFormatting.DARK_AQUA));
+                lostFx(p);
             } else {
                 st.clear();
             }
@@ -221,9 +223,11 @@ public final class Boons {
         BoonPillar.remove(p.getUUID());
         ACTIVE.remove(p.getUUID());
         applyEffects(p, false);
+        BoonHud.send(p);
     }
 
     public static void forget(ServerPlayer p) {
+        BoonHud.forget(p.getUUID());
         BoonPillar.remove(p.getUUID());
         removeLight(p);
         clearProspect(p);
@@ -266,6 +270,7 @@ public final class Boons {
         boolean was = ACTIVE.getOrDefault(p.getUUID(), false);
         if (st.levels.isEmpty() && st.queued == 0) {
             if (was) { ACTIVE.remove(p.getUUID()); applyEffects(p, false); }
+            BoonHud.send(p);
             return;
         }
         ShrineBlockEntity shrine = ShrineBlockEntity.byKey(st.shrine);
@@ -273,10 +278,18 @@ public final class Boons {
         if (active != was) {
             ACTIVE.put(p.getUUID(), active);
             if (!st.levels.isEmpty()) {
-                p.sendOverlayMessage(Msg.tr(active ? "boon.restored" : "boon.suspended").withStyle(ChatFormatting.DARK_AQUA));
+                if (active) {
+                    com.minceraft.util.Fx.hear(p, net.minecraft.sounds.SoundEvents.BEACON_POWER_SELECT, 0.6f, 1.4f);
+                    com.minceraft.util.Fx.see(p, net.minecraft.core.particles.ParticleTypes.ENCHANT, p.position().add(0, 1.2, 0), 25, 0.6, 0.5);
+                } else {
+                    com.minceraft.util.Fx.hear(p, net.minecraft.sounds.SoundEvents.BEACON_DEACTIVATE, 0.5f, 1.3f);
+                    com.minceraft.util.Fx.see(p, net.minecraft.core.particles.ParticleTypes.SOUL, p.position().add(0, 1.0, 0), 6, 0.4, 0.03);
+                }
+                BoonHud.send(p);
             }
         }
         applyEffects(p, active);
+        BoonHud.send(p);
         if (!active) return;
         long now = p.level().getGameTime();
         int skin = st.level(Boon.STONESKIN);
@@ -317,6 +330,21 @@ public final class Boons {
         else inst.addOrUpdateTransientModifier(new AttributeModifier(id, amount, op));
     }
 
+    /** A boon taken: a resonant chime that climbs with its level, and enchanting glyphs swirling in. */
+    private static void tookFx(ServerPlayer p, int lvl) {
+        com.minceraft.util.Fx.hear(p, net.minecraft.sounds.SoundEvents.AMETHYST_BLOCK_RESONATE, 1.0f, 0.9f + lvl * 0.15f);
+        com.minceraft.util.Fx.hear(p, net.minecraft.sounds.SoundEvents.BEACON_POWER_SELECT, 0.7f, 1.0f + lvl * 0.2f);
+        com.minceraft.util.Fx.burst(p.level(), net.minecraft.core.particles.ParticleTypes.ENCHANT, p.position().add(0, 1.4, 0), 40, 0.8, 1.0);
+        com.minceraft.util.Fx.burst(p.level(), net.minecraft.core.particles.ParticleTypes.END_ROD, p.position().add(0, 1.0, 0), 6 * lvl, 0.3, 0.06);
+    }
+
+    /** Boons torn away: the shrine's hum dies and souls drift off you. */
+    private static void lostFx(ServerPlayer p) {
+        com.minceraft.util.Fx.hear(p, net.minecraft.sounds.SoundEvents.BEACON_DEACTIVATE, 1.0f, 0.6f);
+        com.minceraft.util.Fx.hear(p, net.minecraft.sounds.SoundEvents.SOUL_ESCAPE.value(), 1.0f, 0.8f);
+        com.minceraft.util.Fx.burst(p.level(), net.minecraft.core.particles.ParticleTypes.SOUL, p.position().add(0, 1.0, 0), 16, 0.5, 0.04);
+    }
+
     // ---- Second Wind ----
 
     private static boolean secondWind(ServerPlayer p) {
@@ -327,7 +355,7 @@ public final class Boons {
         dirty(p.level().getServer());
         p.setHealth((float) Boon.SECOND_WIND.value(lvl) * 2f);
         p.level().broadcastEntityEvent(p, (byte) 35); // totem pop animation
-        p.sendOverlayMessage(Msg.tr("boon.second_wind").withStyle(ChatFormatting.GOLD));
+        BoonHud.send(p);
         return true;
     }
 

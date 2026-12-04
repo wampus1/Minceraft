@@ -110,11 +110,15 @@ public final class VaultFights {
     static void open(ServerLevel level, BlockPos gate, ServerPlayer opener, ItemStack key) {
         MinecraftServer server = level.getServer();
         ServerLevel vault = server.getLevel(VAULT);
-        if (vault == null) { opener.sendOverlayMessage(Msg.tr("vault.missing").withStyle(ChatFormatting.RED)); return; }
+        if (vault == null) { com.minceraft.util.Fx.deny(opener, Vec3.atCenterOf(gate)); return; }
         VaultData data = VaultData.get(server);
         VaultData.Entry entry = data.byGate(gate);
         if (entry == null) entry = data.addLoose(gate);
-        if (FIGHTS.containsKey(entry.arena())) { opener.sendOverlayMessage(Msg.tr("vault.busy").withStyle(ChatFormatting.RED)); return; }
+        if (FIGHTS.containsKey(entry.arena())) {
+            // Someone's already inside: the gate rattles but holds.
+            com.minceraft.util.Fx.locked(opener, Vec3.atCenterOf(gate));
+            return;
+        }
         List<ServerPlayer> party = new ArrayList<>();
         for (ServerPlayer p : level.players()) {
             if (p.isAlive() && !p.isSpectator() && p.distanceToSqr(Vec3.atCenterOf(gate)) <= 64) party.add(p);
@@ -133,7 +137,9 @@ public final class VaultFights {
             double x = o.getX() + 0.5 + (i % 5 - 2) * 2, z = o.getZ() + 0.5 + 16 - (i / 5) * 2;
             p.teleportTo(vault, x, o.getY() + 1, z, Set.of(), 180f, 0f, true);
             f.players.add(p.getUUID());
-            p.connection.send(new ClientboundSetTitleTextPacket(Msg.tr("vault.title").withStyle(ChatFormatting.DARK_PURPLE)));
+            // Pulled through: darkness closes in for a moment.
+            p.addEffect(new net.minecraft.world.effect.MobEffectInstance(net.minecraft.world.effect.MobEffects.DARKNESS, 60, 0, false, false));
+            com.minceraft.util.Fx.hear(p, SoundEvents.PORTAL_TRAVEL, 0.3f, 1.4f);
         }
         WitherBoss w = EntityTypes.WITHER.create(vault, EntitySpawnReason.TRIGGERED);
         if (w == null) { FIGHTS.put(arena, f); return f; }
@@ -235,7 +241,12 @@ public final class VaultFights {
             BossUtil.syncBar(bar, fighters);
             if (endAt >= 0) {
                 long left = endAt - now;
-                if (left % 100 == 0 && left > 0) for (ServerPlayer p : fighters) p.sendOverlayMessage(Msg.tr("vault.leaving", left / 20).withStyle(ChatFormatting.GOLD));
+                // The way home opens: portal motes swirl in thicker until you're pulled out.
+                if (left % 10 == 0 && left > 0) for (ServerPlayer p : fighters) {
+                    int n = (int) Math.max(4, 40 - left / 10);
+                    com.minceraft.util.Fx.see(p, ParticleTypes.REVERSE_PORTAL, p.position().add(0, 1, 0), n, 0.8, 0.05);
+                    if (left % 100 == 0) com.minceraft.util.Fx.hear(p, SoundEvents.PORTAL_AMBIENT, 0.5f, 1.2f + (200 - Math.min(200, left)) / 400f);
+                }
                 if (left <= 0) {
                     for (ServerPlayer p : fighters) sendHome(p, arena);
                     return false;
@@ -273,7 +284,10 @@ public final class VaultFights {
         private void enterPhase(int p, List<ServerPlayer> fighters) {
             phase = p;
             level.playSound(null, boss.blockPosition(), SoundEvents.WITHER_AMBIENT, SoundSource.HOSTILE, 3f, 0.5f);
-            for (ServerPlayer pl : fighters) pl.sendOverlayMessage(Msg.tr("vault.phase" + p).withStyle(ChatFormatting.LIGHT_PURPLE));
+            // A new phase: the Wither bursts with soul fire and the arena shakes.
+            level.sendParticles(ParticleTypes.EXPLOSION_EMITTER, boss.getX(), boss.getY() + 1.5, boss.getZ(), 1, 0, 0, 0, 0);
+            level.sendParticles(ParticleTypes.SOUL_FIRE_FLAME, boss.getX(), boss.getY() + 1.5, boss.getZ(), 60, 1.5, 1.5, 1.5, 0.15);
+            for (ServerPlayer pl : fighters) com.minceraft.cave.Disturbance.shake(pl, 0.7f);
             if (p == 2) { nextSummon = 0; }
             if (p == 3) nextShrink = level.getGameTime();
         }
@@ -442,7 +456,11 @@ public final class VaultFights {
                 level.addFreshEntity(item);
             }
             level.playSound(null, origin, SoundEvents.UI_TOAST_CHALLENGE_COMPLETE, SoundSource.PLAYERS, 1f, 1f);
-            for (ServerPlayer p : fighters) p.connection.send(new ClientboundSetTitleTextPacket(Msg.tr("vault.won").withStyle(ChatFormatting.GOLD)));
+            // Victory: fireworks and totem sparks over the loot.
+            level.sendParticles(ParticleTypes.TOTEM_OF_UNDYING, c.x, c.y + 1, c.z, 120, 1.5, 1.5, 1.5, 0.5);
+            level.sendParticles(ParticleTypes.FIREWORK, c.x, c.y + 4, c.z, 80, 2.5, 1.5, 2.5, 0.15);
+            level.playSound(null, origin, SoundEvents.FIREWORK_ROCKET_LARGE_BLAST, SoundSource.PLAYERS, 2f, 1f);
+            level.playSound(null, origin, SoundEvents.FIREWORK_ROCKET_TWINKLE, SoundSource.PLAYERS, 2f, 1f);
         }
 
         private void clearProjectiles() {

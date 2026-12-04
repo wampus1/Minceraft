@@ -3,11 +3,13 @@ package com.minceraft.duel;
 import com.minceraft.config.ModConfig;
 import com.minceraft.data.MinceraftState;
 import com.minceraft.hearts.HeartManager;
+import com.minceraft.util.Fx;
 import com.minceraft.util.Msg;
 import net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.minecraft.ChatFormatting;
+import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.game.ClientboundSetSubtitleTextPacket;
 import net.minecraft.network.protocol.game.ClientboundSetTitleTextPacket;
@@ -75,16 +77,15 @@ public final class DuelManager {
 
     public static void challenge(ServerPlayer challenger, ServerPlayer target, int hearts, boolean items) {
         ModConfig.Hearts hc = ModConfig.get().hearts;
-        if (challenger == target) { Msg.bad(challenger, "duel.self"); return; }
-        if (any(challenger.getUUID()) != null) { Msg.bad(challenger, "duel.already_busy"); return; }
-        if (any(target.getUUID()) != null) { Msg.bad(challenger, "duel.target_busy", target.getDisplayName()); return; }
-        if (hearts > ModConfig.get().duels.maxHeartWager) { Msg.bad(challenger, "duel.wager_too_high", ModConfig.get().duels.maxHeartWager); return; }
-        if (hearts > 0 && HeartManager.hearts(challenger) - hc.minHearts < hearts) { Msg.bad(challenger, "duel.not_enough_hearts"); return; }
+        if (challenger == target) { Fx.deny(challenger); return; }
+        if (any(challenger.getUUID()) != null) { Fx.deny(challenger); return; }
+        if (any(target.getUUID()) != null) { Fx.deny(challenger); return; }
+        if (hearts > ModConfig.get().duels.maxHeartWager) { Fx.deny(challenger); return; }
+        if (hearts > 0 && HeartManager.hearts(challenger) - hc.minHearts < hearts) { Fx.deny(challenger); return; }
         Duel duel = new Duel(challenger.getUUID(), target.getUUID(), hearts, items, now(challenger.level().getServer()));
         DUELS.add(duel);
         if (items) {
             openStakes(challenger, duel.challengerStakes);
-            Msg.info(challenger, "duel.place_stakes");
         } else {
             sendRequest(challenger, target, duel);
         }
@@ -98,7 +99,8 @@ public final class DuelManager {
                 .append(Msg.button("duel.button.accept", "/duel accept", ChatFormatting.GREEN))
                 .append(Component.literal("  "))
                 .append(Msg.button("duel.button.deny", "/duel deny", ChatFormatting.RED)));
-        Msg.info(challenger, "duel.request_sent", target.getDisplayName());
+        // Your challenge is out: a bell rings for both of you.
+        Fx.hear(challenger, SoundEvents.BELL_BLOCK, 0.6f, 1.2f);
         target.level().playSound(null, target.blockPosition(), SoundEvents.BELL_BLOCK, SoundSource.PLAYERS, 0.8f, 1.2f);
     }
 
@@ -119,18 +121,17 @@ public final class DuelManager {
 
     public static void accept(ServerPlayer target) {
         Duel duel = any(target.getUUID());
-        if (duel == null || !duel.target.equals(target.getUUID()) || duel.phase != Duel.Phase.REQUESTED) { Msg.bad(target, "duel.no_request"); return; }
+        if (duel == null || !duel.target.equals(target.getUUID()) || duel.phase != Duel.Phase.REQUESTED) { Fx.deny(target); return; }
         MinecraftServer server = target.level().getServer();
         ServerPlayer challenger = server.getPlayerList().getPlayer(duel.challenger);
         if (challenger == null) { cancel(server, duel, "duel.cancel.offline"); return; }
         if (duel.heartWager > 0 && HeartManager.hearts(target) - ModConfig.get().hearts.minHearts < duel.heartWager) {
-            Msg.bad(target, "duel.not_enough_hearts");
+            Fx.deny(target);
             return;
         }
         if (duel.itemWager) {
             duel.setPhase(Duel.Phase.TARGET_STAKING, now(server));
             openStakes(target, duel.targetStakes);
-            Msg.info(target, "duel.place_stakes");
         } else {
             startCountdown(server, duel);
         }
@@ -138,13 +139,13 @@ public final class DuelManager {
 
     public static void deny(ServerPlayer target) {
         Duel duel = any(target.getUUID());
-        if (duel == null || !duel.target.equals(target.getUUID()) || duel.phase != Duel.Phase.REQUESTED) { Msg.bad(target, "duel.no_request"); return; }
+        if (duel == null || !duel.target.equals(target.getUUID()) || duel.phase != Duel.Phase.REQUESTED) { Fx.deny(target); return; }
         cancel(target.level().getServer(), duel, "duel.cancel.denied");
     }
 
     public static void forfeit(ServerPlayer player) {
         Duel duel = any(player.getUUID());
-        if (duel == null) { Msg.bad(player, "duel.not_in_duel"); return; }
+        if (duel == null) { Fx.deny(player); return; }
         MinecraftServer server = player.level().getServer();
         if (duel.phase == Duel.Phase.FIGHTING) finish(server, duel, duel.opponentOf(player.getUUID()), "duel.end.forfeit");
         else cancel(server, duel, "duel.cancel.withdrawn");
@@ -191,7 +192,9 @@ public final class DuelManager {
             ServerPlayer p = server.getPlayerList().getPlayer(id);
             if (p != null) {
                 p.connection.send(new ClientboundSetTitlesAnimationPacket(0, 25, 5));
-                Msg.info(p, "duel.starting", server.getPlayerList().getPlayer(duel.opponentOf(id)) instanceof ServerPlayer o ? o.getDisplayName() : Component.literal("?"));
+                // Sparks of anger over your opponent show who you are about to fight.
+                if (server.getPlayerList().getPlayer(duel.opponentOf(id)) instanceof ServerPlayer o)
+                    p.level().sendParticles(p, ParticleTypes.ANGRY_VILLAGER, true, false, o.getX(), o.getY() + 2.2, o.getZ(), 3, 0.3, 0.1, 0.3, 0);
             }
         }
     }
@@ -225,12 +228,19 @@ public final class DuelManager {
                     int total = cfg.countdownSeconds * 20;
                     if (age % 20 == 0 && age < total) {
                         int left = (int) ((total - age) / 20);
-                        title(server, d, Component.literal(String.valueOf(left)).withStyle(ChatFormatting.GOLD), Msg.tr("duel.get_ready"));
+                        title(server, d, Component.literal(String.valueOf(left)).withStyle(ChatFormatting.GOLD), Component.empty());
                         sound(server, d, SoundEvents.NOTE_BLOCK_HAT, 1.0f);
                     } else if (age >= total) {
                         d.setPhase(Duel.Phase.FIGHTING, now);
-                        title(server, d, Msg.tr("duel.fight").withStyle(ChatFormatting.RED, ChatFormatting.BOLD), Component.empty());
+                        // Go: a war horn and a flash of crits around both fighters.
+                        title(server, d, Component.literal("\u2694").withStyle(ChatFormatting.RED, ChatFormatting.BOLD), Component.empty());
                         sound(server, d, SoundEvents.NOTE_BLOCK_PLING, 2.0f);
+                        for (UUID id : List.of(d.challenger, d.target)) {
+                            ServerPlayer p = server.getPlayerList().getPlayer(id);
+                            if (p == null) continue;
+                            Fx.hear(p, SoundEvents.RAID_HORN, p.getEyePosition(), 0.4f, 1.6f);
+                            Fx.burst(p.level(), ParticleTypes.CRIT, p.position().add(0, 1, 0), 20, 0.5, 0.3);
+                        }
                     }
                 }
                 case FIGHTING -> {
@@ -252,7 +262,9 @@ public final class DuelManager {
             ServerPlayer p = server.getPlayerList().getPlayer(id);
             if (p != null) {
                 if (p.containerMenu instanceof StakeMenu) p.closeContainer();
-                Msg.info(p, reasonKey);
+                // Called off: the bell's echo dies away.
+                Fx.hear(p, SoundEvents.BELL_RESONATE, 0.4f, 0.6f);
+                Fx.see(p, ParticleTypes.SMOKE, p.position().add(0, 1.2, 0), 6, 0.3, 0.01);
             }
         }
     }
@@ -273,21 +285,22 @@ public final class DuelManager {
                 if (gained < taken) HeartManager.changeHearts(server, loser, taken - gained); // winner was capped: give the rest back
             }
         }
-        Component winnerName = winner == null ? null : nameOf(server, winner);
         for (UUID id : List.of(duel.challenger, duel.target)) {
             ServerPlayer p = server.getPlayerList().getPlayer(id);
             if (p == null) continue;
-            Msg.info(p, reasonKey);
             if (winner == null) {
-                p.connection.send(new ClientboundSetTitleTextPacket(Msg.tr("duel.draw").withStyle(ChatFormatting.YELLOW)));
+                // Draw: both bells, no fanfare.
+                Fx.hear(p, SoundEvents.BELL_BLOCK, 0.6f, 0.8f);
+            } else if (id.equals(winner)) {
+                // The winner is crowned in fireworks everyone can see.
+                Fx.hear(p, SoundEvents.UI_TOAST_CHALLENGE_COMPLETE, 0.8f, 1.0f);
+                p.level().sendParticles(ParticleTypes.FIREWORK, p.getX(), p.getY() + 2.5, p.getZ(), 40, 0.6, 0.6, 0.6, 0.12);
+                p.level().sendParticles(ParticleTypes.TOTEM_OF_UNDYING, p.getX(), p.getY() + 1.2, p.getZ(), 30, 0.5, 0.8, 0.5, 0.3);
+                p.level().playSound(null, p.blockPosition(), SoundEvents.FIREWORK_ROCKET_TWINKLE, SoundSource.PLAYERS, 1.2f, 1.0f);
             } else {
-                boolean won = id.equals(winner);
-                p.connection.send(new ClientboundSetTitleTextPacket(Msg.tr(won ? "duel.victory" : "duel.defeat")
-                        .withStyle(won ? ChatFormatting.GOLD : ChatFormatting.DARK_RED)));
-                p.level().playSound(null, p.blockPosition(), won ? SoundEvents.UI_TOAST_CHALLENGE_COMPLETE : SoundEvents.VILLAGER_NO,
-                        SoundSource.PLAYERS, 0.8f, 1.0f);
+                Fx.hear(p, SoundEvents.VILLAGER_NO, 0.8f, 0.8f);
+                if (duel.heartWager > 0) Fx.heartLost(p);
             }
-            p.connection.send(new ClientboundSetSubtitleTextPacket(winnerName == null ? Component.empty() : Msg.tr("duel.winner", winnerName)));
         }
     }
 

@@ -100,8 +100,10 @@ public final class Waves {
         }
         ACTIVE.add(wave);
         for (ServerPlayer p : group) {
-            p.sendOverlayMessage(Msg.tr("cave.wave", stage).withStyle(ChatFormatting.DARK_RED));
+            // A distant horn, deeper with each wave, and the sound of things digging toward you.
+            com.minceraft.util.Fx.hear(p, SoundEvents.RAID_HORN, p.position().add(p.getLookAngle().scale(-12)), 0.5f + 0.15f * stage, 1.25f - 0.12f * stage);
             level.playSound(null, p.blockPosition(), SoundEvents.WARDEN_DIG, SoundSource.HOSTILE, 1.0f, 0.6f);
+            Disturbance.dust(p, 20 + 15 * stage);
             Disturbance.shake(p, 0.6f);
         }
         return wave;
@@ -221,8 +223,11 @@ public final class Waves {
             ServerPlayer p = w.level.getServer().getPlayerList().getPlayer(id);
             if (p == null) continue;
             Msg.give(p, new ItemStack(ModItems.DEEP_SHARD, com.minceraft.boon.Boons.waveShards(p, w.stage)));
-            Msg.good(p, "cave.wave_cleared", w.stage);
+            // Quiet again: a resonant chord and the shards glinting as they land.
             w.level.playSound(null, p.blockPosition(), SoundEvents.AMETHYST_BLOCK_RESONATE, SoundSource.PLAYERS, 1f, 1.2f);
+            com.minceraft.util.Fx.hear(p, SoundEvents.NOTE_BLOCK_CHIME, p.getEyePosition(), 0.7f, 1.0f);
+            com.minceraft.util.Fx.hear(p, SoundEvents.NOTE_BLOCK_CHIME, p.getEyePosition(), 0.7f, 1.26f);
+            com.minceraft.util.Fx.burst(w.level, net.minecraft.core.particles.ParticleTypes.END_ROD, p.position().add(0, 1.2, 0), 10 + 5 * w.stage, 0.5, 0.05);
         }
     }
 

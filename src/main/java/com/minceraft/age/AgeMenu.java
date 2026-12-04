@@ -95,11 +95,14 @@ public final class AgeMenu extends ButtonMenu {
             Age before = AgeManager.current();
             int taken = AgeManager.contribute(viewer, r);
             if (taken > 0) {
-                Msg.good(viewer, "age.contributed", taken);
+                // The statue takes it in: a chime, and the heart flares.
                 viewer.level().playSound(null, statuePos, SoundEvents.AMETHYST_BLOCK_CHIME, SoundSource.BLOCKS, 1.0f, 1.2f);
+                viewer.level().playSound(null, statuePos, SoundEvents.VAULT_INSERT_ITEM, SoundSource.BLOCKS, 0.8f, 1.0f);
+                viewer.level().sendParticles(net.minecraft.core.particles.ParticleTypes.ENCHANT, statuePos.getX() + 0.5, statuePos.getY() + 0.6, statuePos.getZ() + 0.5,
+                        20 + Math.min(40, taken), 0.4, 0.4, 0.4, 0.6);
                 if (AgeManager.current() != before) viewer.closeContainer();
             } else {
-                Msg.bad(viewer, "age.nothing_to_give");
+                com.minceraft.util.Fx.deny(viewer, net.minecraft.world.phys.Vec3.atCenterOf(statuePos));
             }
             return;
         }

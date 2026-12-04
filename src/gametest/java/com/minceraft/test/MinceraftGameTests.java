@@ -1131,4 +1131,49 @@ public class MinceraftGameTests {
             h.succeed();
         });
     }
+
+    @GameTest(maxTicks = 120)
+    public void heartOfferFloatsOverGiverAndTransfersOnAccept(GameTestHelper h) {
+        var level = h.getLevel();
+        var heart = h.absolutePos(new BlockPos(4, 5, 4));
+        com.minceraft.statue.StatueBuilder.build(level, heart, net.minecraft.core.Direction.NORTH);
+        ServerPlayer giver = player(h, "giver");
+        ServerPlayer taker = player(h, "taker");
+        var spot = heart.below(4).north();
+        giver.teleportTo(spot.getX() + 0.5, spot.getY(), spot.getZ() - 1.5);
+        taker.teleportTo(spot.getX() + 2.5, spot.getY(), spot.getZ() - 1.5);
+        HeartManager.setHearts(level.getServer(), giver.getUUID(), 10);
+        HeartManager.setHearts(level.getServer(), taker.getUUID(), 5);
+        com.minceraft.hearts.HeartTransfers.offer(giver, taker, 1);
+        var offers = level.getEntitiesOfClass(net.minecraft.world.entity.Display.ItemDisplay.class, giver.getBoundingBox().inflate(3),
+                d -> d.entityTags().contains(com.minceraft.hearts.HeartTransfers.OFFER_TAG));
+        check(h, offers.size() == 1, "offered hearts: " + offers.size());
+        check(h, offers.get(0).getY() > giver.getY() + 1.8
+                && Math.abs(offers.get(0).getX() - giver.getX()) < 0.01, "heart not floating over the giver");
+        check(h, hearts(giver) == 10 && hearts(taker) == 5, "hearts moved before accepting");
+        com.minceraft.hearts.HeartTransfers.accept(taker);
+        check(h, hearts(giver) == 9 && hearts(taker) == 6, "after accept " + hearts(giver) + "/" + hearts(taker));
+        check(h, offers.get(0).isRemoved(), "offered heart left floating");
+        // A second offer that's turned down just fades.
+        com.minceraft.hearts.HeartTransfers.offer(giver, taker, 1);
+        com.minceraft.hearts.HeartTransfers.deny(taker);
+        check(h, hearts(giver) == 9 && hearts(taker) == 6, "deny moved hearts");
+        check(h, level.getEntitiesOfClass(net.minecraft.world.entity.Display.ItemDisplay.class, giver.getBoundingBox().inflate(3),
+                d -> d.entityTags().contains(com.minceraft.hearts.HeartTransfers.OFFER_TAG) && !d.isRemoved()).isEmpty(), "denied heart still floating");
+        level.setBlockAndUpdate(heart, net.minecraft.world.level.block.Blocks.AIR.defaultBlockState());
+        var origin = heart.south(2).below(4);
+        for (var p : BlockPos.betweenClosed(origin.offset(-2, 0, -2), origin.offset(2, 8, 2)))
+            level.setBlock(p, net.minecraft.world.level.block.Blocks.AIR.defaultBlockState(), 2);
+        h.succeed();
+    }
+
+    @GameTest
+    public void featuresSendNoChat(GameTestHelper h) {
+        // Show, don't tell: the old chat helpers are gone, so nothing can quietly fall back to text.
+        for (String m : new String[]{"info", "good", "bad"}) {
+            for (var method : com.minceraft.util.Msg.class.getDeclaredMethods())
+                check(h, !method.getName().equals(m), "Msg." + m + " is back");
+        }
+        h.succeed();
+    }
 }
