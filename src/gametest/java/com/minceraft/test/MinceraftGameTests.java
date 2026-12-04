@@ -238,6 +238,15 @@ public class MinceraftGameTests {
         check(h, !com.minceraft.age.AgeRules.isLockedResult(new ItemStack(net.minecraft.world.item.Items.IRON_PICKAXE)), "iron pickaxe is fine");
         check(h, !com.minceraft.age.AgeRules.isLockedResult(new ItemStack(net.minecraft.world.item.Items.DIAMOND_BLOCK)), "diamond blocks are not gear");
         check(h, !p.canUsePortal(false), "portals are sealed in the Iron Age");
+        {
+            var menu = new net.minecraft.world.inventory.CraftingMenu(99, p.getInventory(),
+                    net.minecraft.world.inventory.ContainerLevelAccess.create(h.getLevel(), h.absolutePos(new BlockPos(1, 1, 1))));
+            int[] chest = {1, 3, 4, 5, 6, 7, 8, 9};
+            for (int i : chest) menu.getSlot(i).set(new ItemStack(net.minecraft.world.item.Items.DIAMOND));
+            menu.slotsChanged(menu.getSlot(1).container);
+            check(h, menu.getSlot(0).getItem().isEmpty(), "crafting table made " + menu.getSlot(0).getItem() + " in the Iron Age");
+            for (int i = 1; i <= 9; i++) menu.getSlot(i).set(ItemStack.EMPTY);
+        }
 
         // Personal cap
         int limit = com.minceraft.age.AgeManager.personalLimit(server, rawIron);
