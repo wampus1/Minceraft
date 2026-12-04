@@ -1,0 +1,9 @@
+{
+  "schemaVersion": 1,
+  "id": "minceraft-gametest",
+  "version": "1.0.0",
+  "name": "Minceraft GameTests",
+  "environment": "*",
+  "entrypoints": { "fabric-gametest": ["com.minceraft.test.MinceraftGameTests"] },
+  "depends": { "minceraft": "*", "fabric-gametest-api-v1": "*" }
+}

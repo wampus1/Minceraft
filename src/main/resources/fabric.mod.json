@@ -1,0 +1,23 @@
+{
+  "schemaVersion": 1,
+  "id": "minceraft",
+  "version": "${version}",
+  "name": "Minceraft",
+  "description": "Roguelike caving, shared hearts, and server-wide progression ages.",
+  "authors": ["wampus1"],
+  "contact": { "sources": "https://github.com/wampus1/Minceraft" },
+  "license": "All-Rights-Reserved",
+  "icon": "assets/minceraft/icon.png",
+  "environment": "*",
+  "entrypoints": {
+    "main": ["com.minceraft.Minceraft"],
+    "client": ["com.minceraft.client.MinceraftClient"]
+  },
+  "mixins": ["minceraft.mixins.json", { "config": "minceraft.client.mixins.json", "environment": "client" }],
+  "depends": {
+    "fabricloader": ">=0.20.0",
+    "minecraft": "~26.3",
+    "java": ">=25",
+    "fabric-api": "*"
+  }
+}

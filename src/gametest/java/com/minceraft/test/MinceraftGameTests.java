@@ -1,0 +1,226 @@
+package com.minceraft.test;
+
+import com.minceraft.data.MinceraftState;
+import com.minceraft.data.PlayerRecord;
+import com.minceraft.hearts.HeartManager;
+import com.minceraft.hearts.HeartTokenItem;
+import com.mojang.authlib.GameProfile;
+import io.netty.channel.embedded.EmbeddedChannel;
+import net.fabricmc.fabric.api.gametest.v1.GameTest;
+import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.nbt.NbtOps;
+import net.minecraft.nbt.Tag;
+import net.minecraft.network.Connection;
+import net.minecraft.network.protocol.PacketFlow;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.server.network.CommonListenerCookie;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.effect.MobEffects;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.GameType;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.UUID;
+
+public class MinceraftGameTests {
+    private final java.util.Map<GameTestHelper, List<ServerPlayer>> spawned = new java.util.concurrent.ConcurrentHashMap<>();
+
+    private ServerPlayer player(GameTestHelper h, String name) {
+        ServerLevel level = h.getLevel();
+        CommonListenerCookie cookie = CommonListenerCookie.createInitial(new GameProfile(UUID.randomUUID(), name), false);
+        ServerPlayer p = new ServerPlayer(level.getServer(), level, cookie.gameProfile(), cookie.clientInformation());
+        Connection connection = new Connection(PacketFlow.SERVERBOUND);
+        new EmbeddedChannel(connection);
+        level.getServer().getPlayerList().placeNewPlayer(connection, p, cookie);
+        p.setGameMode(GameType.SURVIVAL);
+        try { // a real client tells the server it finished loading; mock players never do
+            var m = p.connection.getClass().getDeclaredMethod("markClientLoaded");
+            m.setAccessible(true);
+            m.invoke(p.connection);
+        } catch (ReflectiveOperationException e) { throw new RuntimeException(e); }
+        p.teleportTo(h.absoluteVec(new net.minecraft.world.phys.Vec3(1, 2, 1)).x, h.absoluteVec(new net.minecraft.world.phys.Vec3(1, 2, 1)).y, h.absoluteVec(new net.minecraft.world.phys.Vec3(1, 2, 1)).z);
+        spawned.computeIfAbsent(h, k -> new ArrayList<>()).add(p);
+        return p;
+    }
+
+    private void cleanup(GameTestHelper h) {
+        List<ServerPlayer> mine = spawned.remove(h);
+        if (mine != null) for (ServerPlayer p : mine) h.getLevel().getServer().getPlayerList().remove(p);
+    }
+
+    private static int hearts(ServerPlayer p) { return HeartManager.hearts(p); }
+
+    private static void kill(GameTestHelper h, ServerPlayer victim, ServerPlayer killer) {
+        var src = killer == null ? h.getLevel().damageSources().generic() : h.getLevel().damageSources().playerAttack(killer);
+        victim.hurtServer(h.getLevel(), src, 10000f);
+    }
+
+    private void check(GameTestHelper h, boolean ok, String msg) {
+        if (!ok) { cleanup(h); h.fail(msg); }
+    }
+
+    @GameTest(maxTicks = 200)
+    public void deathCostsOneHeart(GameTestHelper h) {
+        ServerPlayer p = player(h, "dier");
+        h.runAfterDelay(70, () -> {
+            check(h, hearts(p) == 10, "should start at 10 hearts, was " + hearts(p));
+            kill(h, p, null);
+            check(h, hearts(p) == 9, "death should cost a heart, had " + hearts(p) + " dead=" + p.isDeadOrDying() + " hp=" + p.getHealth()
+                    + " invuln=" + p.isInvulnerableTo(h.getLevel(), h.getLevel().damageSources().generic()) + " mode=" + p.gameMode() + " loaded=" + p.connection.hasClientLoaded() + " removed=" + p.isRemoved());
+            check(h, p.getAttributeValue(net.minecraft.world.entity.ai.attributes.Attributes.MAX_HEALTH) == 18.0, "max health attribute should be 18");
+            cleanup(h);
+            h.succeed();
+        });
+    }
+
+    @GameTest(maxTicks = 200)
+    public void pvpKillCostsBothPlayers(GameTestHelper h) {
+        ServerPlayer killer = player(h, "killer");
+        ServerPlayer victim = player(h, "victim");
+        h.runAfterDelay(70, () -> {
+            kill(h, victim, killer);
+            check(h, hearts(victim) == 9, "victim should have 9, had " + hearts(victim));
+            check(h, hearts(killer) == 9, "killer should have 9, had " + hearts(killer));
+            check(h, killer.hasEffect(MobEffects.RESISTANCE), "killer should get resistance");
+            cleanup(h);
+            h.succeed();
+        });
+    }
+
+    @GameTest(maxTicks = 200)
+    public void heartFloorIsRespected(GameTestHelper h) {
+        ServerPlayer p = player(h, "floor");
+        HeartManager.setHearts(h.getLevel().getServer(), p.getUUID(), 3);
+        h.runAfterDelay(70, () -> {
+            kill(h, p, null);
+            check(h, hearts(p) == 3, "should stay at the floor of 3, had " + hearts(p));
+            cleanup(h);
+            h.succeed();
+        });
+    }
+
+    @GameTest(maxTicks = 200)
+    public void floorSelfDefenseIsFree(GameTestHelper h) {
+        ServerPlayer defender = player(h, "defender");
+        ServerPlayer griefer = player(h, "griefer");
+        HeartManager.setHearts(h.getLevel().getServer(), griefer.getUUID(), 3);
+        h.runAfterDelay(70, () -> {
+            defender.hurtServer(h.getLevel(), h.getLevel().damageSources().playerAttack(griefer), 1f); // griefer strikes first
+            kill(h, griefer, defender);
+            check(h, hearts(defender) == 10, "self-defense against a floor player should be free, had " + hearts(defender));
+            cleanup(h);
+            h.succeed();
+        });
+    }
+
+    @GameTest(maxTicks = 200)
+    public void killingFloorPlayerUnprovokedCosts(GameTestHelper h) {
+        ServerPlayer bully = player(h, "bully");
+        ServerPlayer target = player(h, "target");
+        HeartManager.setHearts(h.getLevel().getServer(), target.getUUID(), 3);
+        h.runAfterDelay(70, () -> {
+            kill(h, target, bully);
+            check(h, hearts(bully) == 9, "unprovoked kill should cost the killer, had " + hearts(bully));
+            cleanup(h);
+            h.succeed();
+        });
+    }
+
+    @GameTest
+    public void heartGiftWorksAndCantBeSelfUsed(GameTestHelper h) {
+        ServerPlayer maker = player(h, "maker");
+        ServerPlayer friend = player(h, "friend");
+        HeartManager.setHearts(h.getLevel().getServer(), friend.getUUID(), 7);
+        MinceraftState state = MinceraftState.get(h.getLevel().getServer());
+        PlayerRecord r = state.player(maker);
+        r.giftSerial++;
+        r.activeDaysSinceGift = 0;
+        ItemStack token = HeartTokenItem.create(maker, r.giftSerial);
+
+        maker.setItemInHand(InteractionHand.MAIN_HAND, token.copy());
+        maker.getMainHandItem().use(h.getLevel(), maker, InteractionHand.MAIN_HAND);
+        check(h, hearts(maker) == 10 && !maker.getMainHandItem().isEmpty(), "maker must not be able to use their own gift");
+
+        friend.setItemInHand(InteractionHand.MAIN_HAND, token.copy());
+        friend.getMainHandItem().use(h.getLevel(), friend, InteractionHand.MAIN_HAND);
+        check(h, hearts(friend) == 9, "friend should gain 2 hearts, had " + hearts(friend));
+        check(h, friend.getMainHandItem().isEmpty(), "token should be used up");
+        cleanup(h);
+        h.succeed();
+    }
+
+    @GameTest
+    public void heartGiftExpiresWhenNextIsReady(GameTestHelper h) {
+        ServerPlayer maker = player(h, "maker2");
+        ServerPlayer friend = player(h, "friend2");
+        HeartManager.setHearts(h.getLevel().getServer(), friend.getUUID(), 5);
+        PlayerRecord r = MinceraftState.get(h.getLevel().getServer()).player(maker);
+        r.giftSerial++;
+        r.activeDaysSinceGift = 0;
+        ItemStack token = HeartTokenItem.create(maker, r.giftSerial);
+        r.activeDaysSinceGift = 3; // maker's next gift is now available
+        friend.setItemInHand(InteractionHand.MAIN_HAND, token);
+        friend.getMainHandItem().use(h.getLevel(), friend, InteractionHand.MAIN_HAND);
+        check(h, hearts(friend) == 5, "expired gift should give nothing, had " + hearts(friend));
+        check(h, friend.getMainHandItem().isEmpty(), "expired gift should crumble");
+        cleanup(h);
+        h.succeed();
+    }
+
+    @GameTest
+    public void heartsNeverExceedCap(GameTestHelper h) {
+        ServerPlayer p = player(h, "capped");
+        int gained = HeartManager.changeHearts(h.getLevel().getServer(), p.getUUID(), 5);
+        check(h, gained == 0 && hearts(p) == 10, "hearts should be capped at 10");
+        cleanup(h);
+        h.succeed();
+    }
+
+    @GameTest
+    public void savedStateRoundTrips(GameTestHelper h) {
+        MinceraftState state = MinceraftState.get(h.getLevel().getServer());
+        UUID id = UUID.randomUUID();
+        state.addClaim(id, new ItemStack(net.minecraft.world.item.Items.DIAMOND, 5));
+        var ops = h.getLevel().registryAccess().createSerializationContext(NbtOps.INSTANCE);
+        Tag tag = MinceraftState.CODEC.encodeStart(ops, state).getOrThrow();
+        MinceraftState back = MinceraftState.CODEC.parse(ops, tag).getOrThrow();
+        List<ItemStack> claims = back.claims(id);
+        check(h, claims.size() == 1 && claims.get(0).getCount() == 5, "claims should survive a save/load");
+        state.takeClaims(id);
+        h.succeed();
+    }
+
+    @GameTest(maxTicks = 300)
+    public void duelLoserDoesNotDieAndCappedWagerReturns(GameTestHelper h) {
+        ServerPlayer a = player(h, "duelA");
+        ServerPlayer b = player(h, "duelB");
+        com.minceraft.duel.DuelManager.challenge(a, b, 2, false);
+        com.minceraft.duel.DuelManager.accept(b);
+        h.runAfterDelay(100, () -> { // countdown is 3 seconds
+            kill(h, b, a);
+            check(h, !b.isDeadOrDying(), "duel loser should not actually die");
+            check(h, hearts(b) == 10, "winner is at the cap, so the wager returns to the loser; had " + hearts(b));
+            check(h, hearts(a) == 10, "winner is capped at 10 and gives back the excess, had " + hearts(a));
+            check(h, !com.minceraft.duel.DuelManager.areDueling(a, b), "duel should be over");
+            cleanup(h);
+            h.succeed();
+        });
+    }
+
+    @GameTest(maxTicks = 300)
+    public void duelWagerMovesHearts(GameTestHelper h) {
+        ServerPlayer a = player(h, "duelC");
+        ServerPlayer b = player(h, "duelD");
+        HeartManager.setHearts(h.getLevel().getServer(), a.getUUID(), 6);
+        com.minceraft.duel.DuelManager.challenge(a, b, 2, false);
+        com.minceraft.duel.DuelManager.accept(b);
+        h.runAfterDelay(100, () -> {
+            kill(h, b, a);
+            check(h, hearts(a) == 8 && hearts(b) == 8, "wager should move 2 hearts: a=" + hearts(a) + " b=" + hearts(b));
+            cleanup(h);
+            h.succeed();
+        });
+    }
+}

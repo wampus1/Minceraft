@@ -1,0 +1,94 @@
+# Minceraft design
+
+The agreed design for the mod. **Status** marks what's built: ✅ done, ⏳ not yet.
+All numbers are defaults; they live in `config/minceraft.json`.
+
+---
+
+## 1. Hearts and PvP ✅
+- Start 10 max hearts, cap 10, floor 3. Keep inventory on death (game rule set on server start).
+- Any death: −1 max heart (nothing at the floor).
+- PvP kill: the killer also loses 1 max heart and gets Resistance II for 90 s. Kill credit = last player to deal damage within 10 s (so lava, falls and TNT count).
+- Floor exception: killing a 3-heart player who struck you first (within a 30 s fight window) costs nothing.
+- Combat log: leaving within 15 s of PvP damage counts as a death.
+
+## 2. Statue of the Ages ✅ (ages page ⏳)
+Op-placed block at spawn (`/minceraft statue`), unbreakable in survival. Right-click opens a chest-style menu:
+- **Heart Gift**: every 3 *active days* (calendar day with ≥5 min online) a player can make a Heart Gift item worth +2 max hearts. The maker can't use it; it can be traded; it fades once the maker's next gift is available.
+- **Give hearts**: offer 1 (left-click) or 2 (right-click) of your own max hearts to a player within 8 blocks of the statue; they accept in chat. Floor and cap enforced.
+- **Contribute to the next age** (§4) ⏳
+- **Collect items**: duel stakes owed to offline players, age payouts.
+
+## 3. Duels ✅
+- `/duel <player> [hearts] [items]`, `/duel accept|deny|forfeit`. Request expires after 30 s.
+- Item wagers: each side fills a one-row stake chest; closing it locks the stakes.
+- 3 s countdown with titles. Lethal damage from the opponent drops the loser to 1 HP (Resistance V 5 s) instead of killing them. No hearts are lost to each other except the wager.
+- Ends on defeat, forfeit, logout (= loss), 10 min (draw) or 100+ blocks apart (draw). Draws return stakes. If the winner is at the cap, wagered hearts go back to the loser.
+- Third parties hitting a duelist follow normal PvP rules.
+
+## 4. Ages ⏳
+Server-wide progression: Iron → Diamond → Redstone → Dimensional → Enchanting → Netherite.
+
+| Age | Restrictions | Cost to leave | Payout pool |
+|---|---|---|---|
+| Iron | No diamond/netherite crafting, no enchanting, no redstone power, no Nether/End | 128 raw iron, 128 coal, 128 wood, 32 diamonds, 2 Elder Eyes | 256 diamonds, 64 iron ingots, 128 wood |
+| Diamond | No netherite crafting, no enchanting, no redstone power, no Nether/End | 228 redstone, 48 diamonds, 64 redstone-crafted items (max 16 per type), 4 Ominous Trial Keys, 1 Boss Core | 128 redstone blocks, 128 quartz, 32 diamonds, 64 iron ingots, 1 Boss Key per player |
+| Redstone | No netherite crafting, no enchanting, no Nether/End | 4 Echo Shards, 1 Warden Catalyst (+ grind half TBD) | TBD |
+| Dimensional | No netherite crafting, no enchanting | TBD | TBD |
+| Enchanting | No netherite crafting | TBD | TBD |
+| Netherite | — | — | — |
+
+- Locked tiers are only **uncraftable**; gear obtained another way works fully.
+- Before the Enchanting age: enchanting table off, books can't be applied (librarians still sell them).
+- Redstone before its age: levers/buttons/plates may directly power doors, trapdoors, gates, bells; dust, torches, repeaters, comparators, observers, pistons, powered rails, dispensers, droppers, hoppers don't work.
+- Contributions: each grind line weighs equally. Max 15% per player (or 100/active players % when fewer than 7 are active); under 4% gets no payout. Adventure items are exempt and credit everyone within 32 blocks of the kill.
+- Payouts are a shared pool split evenly among eligible contributors, claimed at the statue (offline players claim later).
+- Redstone-crafted items accepted: repeater, redstone torch, piston, sticky piston, observer, dispenser, dropper, redstone lamp, note block, powered/detector/activator rail, target, compass, clock.
+- Boss Keys also drop from ominous vaults (5% per opening).
+
+## 5. Bosses ⏳
+- **Elder Guardian**: one per monument (central chamber), 400 HP (+50%/extra player), boss bar, dash, block-piercing laser (not monument blocks), wall-bouncing prismatic laser below 50%, Mining Fatigue II; summons guardians at 66%. Drops 1 Elder Eye.
+- **Warden**: 16 melee, 500 HP (+40%/extra player), boss bar, one per ancient city; telegraphed sonic boom, seismic slam rings, sculk eruptions, darkness pulses; aggro follows loudest vibration; immune to dripstone/anvils/suffocation/fall/lava; burrows to unreachable targets. Drops Warden Catalyst.
+- **Boss vault** (new trial-chamber room, opened by a Boss Key): bullet-hell Wither, 600 HP (+300/extra player), spiral/fan/ring/homing skull patterns, shield phase at 50%, arena hazards at 20%. Drops the Boss Core.
+
+## 6. Caving ⏳
+### Ore
+Ore placed after carving: 60% of ore not touching air/water/lava is removed; an extra pass adds ~2× ore veins on cave surfaces.
+
+### Cave shapes and biomes
+Lava tubes, sinkholes/cenotes, honeycomb pockets, column forests, natural bridges, spiral shafts, terraced cascades, collapsed caverns; set pieces (giant geode chamber, waterfall cavern, ribcage cave). Biomes: Root Tangles, Flooded Grottos, Fossil Hollows, Fungal Depths, Magma Tubes, Crystal Caverns. Vanilla geysers (26.2) used as-is.
+
+### Disturbance
+- Underground = no sky access and below Y 50. Only **mining natural ore** adds disturbance: ore value (coal/copper 1; iron/redstone/lapis 2; gold 3; emerald 5; diamond 8) × depth (1.0 at Y≥0 → 2.0 at Y −64) × exposure (exposed 1.0, buried 1.5) × light at the ore (1.0 dark → 0.6 at light 15). TNT ×1.25. Shared by players within 48 blocks. Player-placed ore ignored.
+- **No decay.** Resets only on reaching the surface (10 s with sky visible).
+- Thresholds: 30 / 70 / 120 → waves (each once per trip); 180 → collapse.
+- **Waves**: 10 + 4×stage mobs, +6 per extra player. Mobs dig out of the ground over ~15 s, 12–40 blocks away, spread ≥6 apart, with a 2 s crack warning. They always know where the nearest underground player is. Survivors burrow back after 5 min. Clearing a wave gives 1/2/3 Deep Shards to participants.
+- **Collapse**: natural ceiling blocks within 24 blocks crack for 1.5 s then fall (2–4 damage); 80% shatter, 20% land. Never ore, player-placed blocks, or blocks within 3 of a player-placed full block, or into a 1-wide tunnel a player is in. Rate rises the longer you stay.
+- HUD gauge above the hotbar with threshold marks; escalating rumble/dust/camera-shake cues (shake toggleable, subtitles).
+
+### Mobs
+- Depth scaling Y 0 → −64: up to +25% health, +15% damage, +10% speed.
+- Enhanced chance: 0% at Y≥0 → 5% at Y −64, +up to 5% from disturbance, −1% per light source within 12 blocks, cap **10%**. Never spawner mobs, buddies, split copies, silverfish/endermites.
+- Enhanced look: 1.15× scale + aura + per-ability tells. 1 ability above Y −16, 1–2 to −40, 1–3 below.
+- Abilities: Dash, Leaper, Ride, Poison, Buddies, Recruiter, Prepared, Effective, Climber, Explody, Shell, Regenerative, Lightsnuffer (torches out 12 s then relight), Splitter. (Numbers and exclusions as in the chat spec.)
+- Rewards only if players did ≥50% of the damage; one weighted roll per ability (XP bottles, bread, steak, copper, iron, gold, golden apple, 1–3 diamonds, low-level book from Enchanting age) + 10% Deep Shard.
+
+### Delver's Shrine and boons
+- Beacon-like: needs clear sky and Y ≥ 63. 16 shard slots; glowstone → 5 min interval, redstone → 15 min, default 10.
+- Affects players ≥20 below it, no sky, within 400 blocks. Ticks only while someone eligible is in range; 1 shard per tick, every eligible player gets a pick.
+- **Boon pillar**: rises 8–20 blocks away on reachable floor (prefers dark), directional chime, glows. Three orbs; look to read, right-click to take. Owner-only; one pending pillar per player (extra picks queue); re-rises with the same options if you walk 48+ away.
+- Boons cap 16; duplicates upgrade I→III. Leaving the area suspends them; returning restores them. Cleared on death or when the shrine runs dry.
+
+## 7. Survival changes ⏳
+- **Durability**: no wear from use. Each death removes 1 point from every damageable item. Points: wood 1, stone 2, copper 2, gold 2, iron 3, diamond 4, netherite 5. At 0 the item is broken (no effect) until repaired with its tier's **repair kit** at an anvil. No loss within 20 min of the previous death.
+- **Food**: no hunger bar, no natural regen. Regen foods eat in 0.5–2 s and give Regen II; heart foods eat in 1–4 s and heal instantly. Meals from a Cooking Pot: 3–6 ingredients + 1 seasoning per ingredient + a platter; placed as a block showing each food; each bite eats one chosen ingredient and gives that ingredient's long, low-impact effect (30 min–3 h).
+- **Combat**: wind charge cooldown 5 s; mace smash bonus capped at +12; potions stack to 6 with shared cooldowns.
+- **Elytra**: no firework boost; campfires (20 blocks) and soul campfires (30) lift gliders; erupting geysers lift ~40.
+- **Cloud Boots**: air-walk near Cloud Blocks; air jet with 6 s cooldown.
+
+## 8. Enchantments and villagers ⏳
+- Stat enchantments removed; behaviour ones kept. New: Parry, Lunge, Cleave, Timber, Echo-sense, Steady, Unearth, Ricochet, Tether, Pinning, Grapple, Lanternheart, Bracing, Stride, Wallkick, Sure-foot.
+- Trades keep a third to a half of the main material plus emeralds (e.g. diamond pickaxe = 1 diamond + 10 emeralds). No random enchantments.
+- Curing a villager: one-time Grateful Bundle, no discounts.
+- Cramped villagers (checked every 5 min) refuse trades, outline their reachable area in red particles and show a bed + workstation thought bubble.
+- Golems: 150 HP, wide attack (no friendly fire), slow regen; armorers walk over and repair them when adjacent (daytime).

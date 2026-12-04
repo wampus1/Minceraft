@@ -1,0 +1,27 @@
+package com.minceraft;
+
+import com.minceraft.command.ModCommands;
+import com.minceraft.config.ModConfig;
+import com.minceraft.duel.DuelManager;
+import com.minceraft.hearts.HeartManager;
+import com.minceraft.registry.ModBlocks;
+import com.minceraft.registry.ModItems;
+import net.fabricmc.api.ModInitializer;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
+public class Minceraft implements ModInitializer {
+    public static final String MOD_ID = "minceraft";
+    public static final Logger LOG = LoggerFactory.getLogger(MOD_ID);
+
+    @Override
+    public void onInitialize() {
+        ModConfig.load();
+        ModBlocks.init();
+        ModItems.init();
+        HeartManager.init();
+        DuelManager.init();
+        ModCommands.init();
+        LOG.info("Minceraft loaded");
+    }
+}

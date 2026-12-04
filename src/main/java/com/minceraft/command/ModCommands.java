@@ -1,0 +1,99 @@
+package com.minceraft.command;
+
+import com.minceraft.config.ModConfig;
+import com.minceraft.data.MinceraftState;
+import com.minceraft.data.PlayerRecord;
+import com.minceraft.duel.DuelManager;
+import com.minceraft.hearts.HeartManager;
+import com.minceraft.hearts.HeartTransfers;
+import com.minceraft.registry.ModBlocks;
+import com.minceraft.util.Msg;
+import com.mojang.brigadier.CommandDispatcher;
+import com.mojang.brigadier.arguments.IntegerArgumentType;
+import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
+import net.minecraft.ChatFormatting;
+import net.minecraft.commands.CommandSourceStack;
+import net.minecraft.commands.Commands;
+import net.minecraft.commands.arguments.EntityArgument;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.level.block.HorizontalDirectionalBlock;
+
+import static net.minecraft.commands.Commands.argument;
+import static net.minecraft.commands.Commands.literal;
+
+public final class ModCommands {
+    private ModCommands() {}
+
+    public static void init() {
+        CommandRegistrationCallback.EVENT.register((dispatcher, ctx, selection) -> register(dispatcher));
+    }
+
+    private static void register(CommandDispatcher<CommandSourceStack> d) {
+        d.register(literal("hearts")
+                .executes(c -> showHearts(c.getSource(), c.getSource().getPlayerOrException()))
+                .then(literal("accept").executes(c -> { HeartTransfers.accept(c.getSource().getPlayerOrException()); return 1; }))
+                .then(literal("deny").executes(c -> { HeartTransfers.deny(c.getSource().getPlayerOrException()); return 1; }))
+                .then(argument("player", EntityArgument.player()).executes(c -> showHearts(c.getSource(), EntityArgument.getPlayer(c, "player")))));
+
+        d.register(literal("duel")
+                .then(literal("accept").executes(c -> { DuelManager.accept(c.getSource().getPlayerOrException()); return 1; }))
+                .then(literal("deny").executes(c -> { DuelManager.deny(c.getSource().getPlayerOrException()); return 1; }))
+                .then(literal("forfeit").executes(c -> { DuelManager.forfeit(c.getSource().getPlayerOrException()); return 1; }))
+                .then(argument("player", EntityArgument.player())
+                        .executes(c -> challenge(c.getSource(), EntityArgument.getPlayer(c, "player"), 0, false))
+                        .then(literal("items").executes(c -> challenge(c.getSource(), EntityArgument.getPlayer(c, "player"), 0, true)))
+                        .then(argument("hearts", IntegerArgumentType.integer(0, 9))
+                                .executes(c -> challenge(c.getSource(), EntityArgument.getPlayer(c, "player"), IntegerArgumentType.getInteger(c, "hearts"), false))
+                                .then(literal("items").executes(c -> challenge(c.getSource(), EntityArgument.getPlayer(c, "player"), IntegerArgumentType.getInteger(c, "hearts"), true))))));
+
+        d.register(literal("minceraft")
+                .requires(Commands.hasPermission(Commands.LEVEL_GAMEMASTERS))
+                .then(literal("reload").executes(c -> {
+                    ModConfig.load();
+                    c.getSource().sendSuccess(() -> Msg.tr("admin.reloaded"), true);
+                    return 1;
+                }))
+                .then(literal("statue").executes(c -> {
+                    ServerPlayer p = c.getSource().getPlayerOrException();
+                    BlockPos pos = p.blockPosition();
+                    Direction facing = p.getDirection().getOpposite();
+                    p.level().setBlockAndUpdate(pos, ModBlocks.STATUE.defaultBlockState().setValue(HorizontalDirectionalBlock.FACING, facing));
+                    c.getSource().sendSuccess(() -> Msg.tr("admin.statue_placed", pos.toShortString()), true);
+                    return 1;
+                }))
+                .then(literal("hearts").then(argument("player", EntityArgument.player())
+                        .then(argument("amount", IntegerArgumentType.integer(1, 100)).executes(c -> {
+                            ServerPlayer target = EntityArgument.getPlayer(c, "player");
+                            HeartManager.setHearts(c.getSource().getServer(), target.getUUID(), IntegerArgumentType.getInteger(c, "amount"));
+                            c.getSource().sendSuccess(() -> Msg.tr("admin.hearts_set", target.getDisplayName(), HeartManager.hearts(target)), true);
+                            return 1;
+                        }))))
+                .then(literal("resetgift").then(argument("player", EntityArgument.player()).executes(c -> {
+                    ServerPlayer target = EntityArgument.getPlayer(c, "player");
+                    MinceraftState state = MinceraftState.get(c.getSource().getServer());
+                    state.player(target).activeDaysSinceGift = -1;
+                    state.setDirty();
+                    c.getSource().sendSuccess(() -> Msg.tr("admin.gift_reset", target.getDisplayName()), true);
+                    return 1;
+                }))));
+    }
+
+    private static int challenge(CommandSourceStack src, ServerPlayer target, int hearts, boolean items) throws com.mojang.brigadier.exceptions.CommandSyntaxException {
+        DuelManager.challenge(src.getPlayerOrException(), target, hearts, items);
+        return 1;
+    }
+
+    private static int showHearts(CommandSourceStack src, ServerPlayer target) {
+        PlayerRecord r = MinceraftState.get(src.getServer()).player(target);
+        ModConfig.Hearts cfg = ModConfig.get().hearts;
+        src.sendSuccess(() -> Msg.tr("hearts.show", target.getDisplayName(), r.maxHearts, cfg.maxHearts).withStyle(ChatFormatting.RED), false);
+        if (src.getPlayer() == target) {
+            Component gift = r.giftReady() ? Msg.tr("hearts.show.gift_ready") : Msg.tr("hearts.show.gift_wait", r.giftDaysRemaining());
+            src.sendSuccess(() -> gift.copy().withStyle(ChatFormatting.GRAY), false);
+        }
+        return r.maxHearts;
+    }
+}

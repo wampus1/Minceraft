@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "minceraft:block/statue"
+    },
+    "facing=east": {
+      "model": "minceraft:block/statue",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "minceraft:block/statue",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "minceraft:block/statue",
+      "y": 270
+    }
+  }
+}
