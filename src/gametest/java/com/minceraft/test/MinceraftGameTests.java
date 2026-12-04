@@ -54,6 +54,11 @@ public class MinceraftGameTests {
 
     private static int hearts(ServerPlayer p) { return HeartManager.hearts(p); }
 
+    /** Run {@code then} once {@code cond} holds, or after {@code maxTicks} whichever comes first (for lagging light). */
+    private static void waitFor(GameTestHelper h, int maxTicks, java.util.function.BooleanSupplier cond, Runnable then) {
+        h.runAfterDelay(1, () -> { if (cond.getAsBoolean() || maxTicks <= 1) then.run(); else waitFor(h, maxTicks - 1, cond, then); });
+    }
+
     private static void kill(GameTestHelper h, ServerPlayer victim, ServerPlayer killer) {
         var src = killer == null ? h.getLevel().damageSources().generic() : h.getLevel().damageSources().playerAttack(killer);
         victim.hurtServer(h.getLevel(), src, 10000f);
@@ -598,13 +603,13 @@ public class MinceraftGameTests {
         h.succeed();
     }
 
-    @GameTest(maxTicks = 440)
+    @GameTest(maxTicks = 520)
     public void unboundBoonsWorkUndergroundAndFadeAtTheSurface(GameTestHelper h) {
         var level = h.getLevel();
         var stone = net.minecraft.world.level.block.Blocks.STONE.defaultBlockState();
         for (int x = 0; x <= 2; x++) for (int z = 0; z <= 2; z++) h.setBlock(new BlockPos(x, 5, z), stone);
         ServerPlayer p = player(h, "Spelunker");
-        h.runAfterDelay(10, () -> { // sky light under the new roof settles first
+        waitFor(h, 100, () -> com.minceraft.cave.Disturbance.isUnderground(p), () -> { // sky light under the new roof settles first
             check(h, com.minceraft.cave.Disturbance.isUnderground(p), "roofed player not underground at " + p.blockPosition());
             com.minceraft.boon.Boons.take(p, com.minceraft.boon.Boon.SURE_GRIP);
             h.runAfterDelay(45, () -> {
