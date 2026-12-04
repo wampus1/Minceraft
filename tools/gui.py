@@ -103,6 +103,30 @@ def statue():
         for y in range(4): px[x, 180 + y] = ramp[y]
     im.save(os.path.join(ROOT, 'gui/container/statue.png'))
 
+def ages():
+    """The statue's Ages screen (216x210): a header tray (age, your share), seven requirement rows each with an item
+    slot and a progress trough, and room for the Back button. Buttons are vanilla widgets drawn by the screen."""
+    im = Image.new('RGBA', (256, 256), (0, 0, 0, 0))
+    panel(im, 0, 0, 216, 210)
+    sand, sand_dark = hexc('#d8c99c'), hexc('#b9a876')
+    inset(im, 7, 17, 202, 30, sand)                      # header, in the statue's limestone
+    inset(im, 139, 37, 66, 6, hexc('#373737'))           # share trough
+    inset(im, 7, 50, 202, 130, hexc('#8b8b8b'))          # requirement list
+    px = im.load()
+    for x in range(8, 208):                              # a faint course in the limestone
+        if px[x, 32] == sand: px[x, 32] = sand_dark
+    for i in range(7):
+        y = 51 + i * 18
+        slot(im, 9, y + 1)
+        inset(im, 29, y + 11, 102, 5, hexc('#373737'))   # delivered trough
+    # fills drawn by the screen: amethyst for delivered (0, 220), gold for your part (0, 226), green when done (0, 232)
+    for row, ramp in ((220, ['#e6c6ff', '#b07de8', '#7d4fb8']), (226, ['#fff2a8', '#f2c230', '#b88a10']),
+                      (232, ['#b8ffb0', '#52d64a', '#2a8f24'])):
+        for x in range(100):
+            for y in range(3): px[x, row + y] = hexc(ramp[y])
+    im.save(os.path.join(ROOT, 'gui/container/ages.png'))
+
 if __name__ == '__main__':
     shrine()
     statue()
+    ages()

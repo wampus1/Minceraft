@@ -43,7 +43,7 @@ The whole server moves through **Iron → Diamond → Redstone → Dimensional �
 
 Gear you *find* or *trade for* always works; only crafting is locked. Before the Redstone Age, levers, buttons and pressure plates can still open doors.
 
-To advance, players bring resources to the statue. Nobody can give more than 15% of any one requirement
+To advance, players bring resources to the statue: its Ages page shows each requirement with a progress bar (your part in gold) and a Give button that hands over what you carry. Nobody can give more than 15% of any one requirement
 (more when fewer than 7 people are playing), and you need at least a 4% overall share to get a cut of the
 payout when the next age starts. Boss items (Elder Eyes, the Warden Catalyst, the Boss Core) have no limit.
 
@@ -61,7 +61,7 @@ Costs and payouts can be edited in `config/minceraft.json`.
 - Underground (below Y 50 with no sky), **mining ore makes noise**. Rarer, deeper, buried and darker ore is louder; blasting it with TNT is louder still. Nearby underground players share it. Player-placed ore makes none.
 - Disturbance **never fades** while you're down there. Stand under open sky for 10 seconds to reset it.
 - A stone gauge sits where the hunger bar was, with marks at **30 / 70 / 120** (waves) and full at **180** (cave-ins).
-- **Waves:** monsters dig up out of the floor 12–40 blocks away over about 15 seconds. Cracking ground and a dig sound warn you first. They always know where the nearest underground player is. A wave is 10 + 4 per stage, +6 per extra player. Clear it to earn 1/2/3 **Deep Shards**; survivors burrow away after 5 minutes.
+- **Waves:** monsters dig up out of the floor 12–40 blocks away over about 15 seconds. Cracking ground and a dig sound warn you first. They always know where the nearest underground player is. Each monster slowly climbs up out of the ground (it can't be hit until it's out). A wave is 10 + 4 per stage, +6 per extra player, with at most 4 skeletons and 3 witches. Ordinary wave monsters have a 5% chance to drop a Deep Shard. Clear it to earn 1/2/3 **Deep Shards**; survivors burrow away after 5 minutes.
 - **Cave-ins** at 180: roof blocks over open floor crack, then fall and mostly shatter (2–4 damage), often several together. They start at about two a second and get faster the longer you stay. The cave rumbles, groans and booms around you, and a steady stream of monsters (up to 8 at once) keeps digging up after you until you leave. Your builds are safe: player-placed blocks and anything within 3 blocks of them never fall, and neither does the roof of a 1-wide tunnel you're standing in.
 - The camera shakes and battle music plays during waves and cave-ins. Turn them off with `cameraShake` and `battleMusic` in `config/minceraft-client.json`.
 
@@ -75,7 +75,7 @@ Costs and payouts can be edited in `config/minceraft.json`.
 
 ### Caving: deeper monsters
 - Below Y 0, monsters get up to +25% health, +15% damage and +10% speed (full at Y −64).
-- Some become **enhanced**: a quarter bigger, with a purple aura (spawn-egg and /summon mobs roll too). The chance is up to 5% from depth plus up to 5% from disturbance, −1% per light source within 12 blocks, capped at 10%. Spawner mobs never are.
+- Some become **enhanced**: a quarter bigger, with a purple aura (spawn-egg and /summon mobs roll too). The chance is up to 10% from depth plus up to 10% from disturbance, −2% per placed light (torches, lanterns, campfires and the like; lava and glow lichen don't count) within 12 blocks, capped at 20%. Monsters from a wave are enhanced far more often (15% plus up to 20%). Spawner mobs never are.
 - Enhanced mobs get 1–3 of: **Dash, Leaper, Ride, Poison, Buddies, Recruiter, Prepared, Effective, Climber, Explody, Shell, Regenerative, Lightsnuffer, Splitter**. Each has its own warning sign (wind-up whoosh, cloud puffs, dripping slime, recruit beam, scraping, hissing, arrows pinging off, green sparkles, an inhale and smoke, pink wobble).
 - If players dealt at least half the damage, an enhanced mob drops one reward roll per ability (XP bottles, bread, steak, copper, iron, gold, golden apple, diamonds, or a low-level book once the Enchanting Age arrives), and has a 10% chance of a Deep Shard.
 
@@ -95,10 +95,10 @@ Costs and payouts can be edited in `config/minceraft.json`.
 - **Gear doesn't wear out from use.** Each death costs every damageable item one durability point instead. Wood has 1 point; stone, copper and gold 2; iron 3; diamond 4; netherite 5. Dying again within 20 minutes costs nothing.
 - At 0 points an item is **broken**, not destroyed: no stats and can't be used until you fix it with its tier's **Repair Kit** at an anvil (1 level). Kits are 2 of the material + 1 string (netherite: 1 ingot + 1 string). Raw materials no longer repair gear in an anvil.
 - **No hunger bar.** Food heals directly. Hearty food (steak, bread, cooked fish...) takes 1–4 s to eat and heals instantly; light food (berries, apples, carrots...) takes 0.5–2 s and gives Regeneration II.
-- **Meals:** craft a **Cooking Pot** (iron, bowl, campfire). Put in 3–6 different foods, one seasoning per food (sugar, cocoa beans, mushrooms, kelp or nether wart) and a **Platter** (3 smooth stone slabs). Place the meal and right-click a food to bite it: each food gives its own long effect (30 min to 3 h), shown in the meal's tooltip.
+- **Meals:** craft a **Cooking Pot** (iron, bowl, campfire). Put in 3–6 different foods (raw meat, fish and potatoes cook in the pot), one seasoning per food (sugar, cocoa beans, mushrooms, kelp or nether wart) and a **Platter** (3 smooth stone slabs). Place the meal and right-click a food to bite it: each food gives its own long effect (30 min to 3 h), shown in the meal's tooltip. If something's missing, the Cook button turns into a barrier that says what.
 - Wind charges have a 5 s cooldown. The mace's fall bonus is capped at +12. Potions stack to 6 and share a cooldown.
 - **Elytra:** fireworks don't boost. Glide over a lit campfire (20 blocks), soul campfire (30) or erupting geyser (40) to rise; the plume is 3 blocks wide.
-- **Cloud Boots** (leather boots, cloud blocks, feathers, phantom membrane): press jump again once you're in the air for an air jet that throws you upward and stops your fall (6 s cooldown). Within 8 blocks of a **Cloud Block** you can walk on air, leaving puffs of cloud. Hold sneak to drop.
+- **Cloud Boots** (leather boots, cloud blocks, feathers, phantom membrane): press jump again once you're in the air for a small air jet that throws you upward and stops your fall (6 s cooldown). Within 8 blocks of a **Cloud Block** you can walk on air, leaving puffs of cloud. Hold sneak to drop.
 
 ### Enchantments
 Stat enchantments (Protection, Sharpness, Efficiency, Unbreaking, Mending, Fortune and the rest) are gone; they vanish from items you carry. Silk Touch, Loyalty, Riptide, Channeling, Frost Walker, Soul Speed and the curses stay. The new ones come from the enchanting table (from the Enchanting Age), loot and librarians:
@@ -106,8 +106,8 @@ Stat enchantments (Protection, Sharpness, Efficiency, Unbreaking, Mending, Fortu
 - **Axe:** Timber (fell whole trees; sneak to cut one log).
 - All the new enchantments show up at an enchanting table even without bookshelves (more bookshelves don't matter much: each has one level).
 - **Pickaxe:** Echo-sense (nearby exposed ore chimes from where it is), Steady (less disturbance), Unearth (stone sometimes drops a small find).
-- **Bow/crossbow:** Ricochet (arrows bounce once), Tether (pull yourself to where your arrow lands), Pinning (bow hits root the target for a second).
-- **Fishing rod:** Grapple (reel in a hook on a block to pull yourself to it).
+- **Bow/crossbow:** Ricochet (arrows bounce once), Tether (reel yourself to where your arrow lands, even from the ground; sneak to let go), Pinning (bow hits root the target for a second).
+- **Fishing rod:** Grapple (reel in a hook on a block to be reeled to it).
 - **Armor:** Lanternheart (helmet, you glow), Bracing (chestplate, knockback and cave-in resistance), Stride (leggings, step up blocks), Wallkick (boots, jump off walls), Sure-foot (boots, no slipping on ice, no dripstone damage).
 
 ### Villagers

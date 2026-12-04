@@ -145,7 +145,8 @@ public final class EnhancedMobs {
         if (mob.entityTags().contains(EnhancedData.NO_ENHANCE) || mob instanceof Silverfish || mob instanceof Endermite || data(mob) != null) return;
         ServerPlayer near = level.getNearestPlayer(mob, 48) instanceof ServerPlayer sp ? sp : null;
         double dist = near == null ? 0 : MinceraftState.get(level.getServer()).player(near).disturbance;
-        double chance = enhanceChance(mob.getY(), dist, countLights(level, mob.blockPosition(), 12));
+        boolean wave = mob.entityTags().contains(com.minceraft.cave.Waves.TAG);
+        double chance = wave ? waveChance(mob.getY(), dist) : enhanceChance(mob.getY(), dist, countLights(level, mob.blockPosition(), 12));
         if (level.getRandom().nextDouble() >= chance) return;
         int max = mob.getY() > -16 ? 1 : mob.getY() > -40 ? 2 : 3;
         if (dist >= 70) max = Math.min(3, max + 1);
@@ -153,9 +154,28 @@ public final class EnhancedMobs {
         enhance(level, mob, count, true, null);
     }
 
+    /** Natural spawns: up to 10% from depth and 10% from disturbance, less 2% per placed light nearby, at most 20%. */
     public static double enhanceChance(double y, double disturbance, int lights) {
-        double c = 0.05 * depthFactor(y) + 0.05 * Math.clamp(disturbance / 180.0, 0.0, 1.0) - 0.01 * lights;
-        return Math.clamp(c, 0.0, 0.10);
+        double c = 0.10 * depthFactor(y) + 0.10 * Math.clamp(disturbance / 180.0, 0.0, 1.0) - 0.02 * lights;
+        return Math.clamp(c, 0.0, 0.20);
+    }
+
+    /** Wave mobs dig in angrier: 15%, plus up to 10% from depth and 10% from disturbance. Lights don't help. */
+    public static double waveChance(double y, double disturbance) {
+        return 0.15 + 0.10 * depthFactor(y) + 0.10 * Math.clamp(disturbance / 180.0, 0.0, 1.0);
+    }
+
+    /** Lights players place (torches, lanterns, campfires, lamps...), not the cave's own lava, lichen or crystals. */
+    static boolean placedLight(net.minecraft.world.level.block.state.BlockState s) {
+        var b = s.getBlock();
+        if (b instanceof net.minecraft.world.level.block.TorchBlock || b instanceof net.minecraft.world.level.block.LanternBlock
+                || b instanceof net.minecraft.world.level.block.CampfireBlock || b instanceof net.minecraft.world.level.block.CandleBlock
+                || b instanceof net.minecraft.world.level.block.EndRodBlock || b instanceof net.minecraft.world.level.block.CopperBulbBlock
+                || b instanceof net.minecraft.world.level.block.RedstoneLampBlock) return s.getLightEmission() > 0;
+        return s.is(net.minecraft.world.level.block.Blocks.GLOWSTONE) || s.is(net.minecraft.world.level.block.Blocks.SEA_LANTERN)
+                || s.is(net.minecraft.world.level.block.Blocks.JACK_O_LANTERN) || s.is(net.minecraft.world.level.block.Blocks.SHROOMLIGHT)
+                || s.is(net.minecraft.world.level.block.Blocks.BEACON) || s.is(net.minecraft.world.level.block.Blocks.OCHRE_FROGLIGHT)
+                || s.is(net.minecraft.world.level.block.Blocks.VERDANT_FROGLIGHT) || s.is(net.minecraft.world.level.block.Blocks.PEARLESCENT_FROGLIGHT);
     }
 
     private static void applyDepth(Mob mob, double f) {
@@ -170,7 +190,7 @@ public final class EnhancedMobs {
         if (inst != null) inst.addOrReplacePermanentModifier(new AttributeModifier(id, amount, AttributeModifier.Operation.ADD_MULTIPLIED_BASE));
     }
 
-    /** Light-emitting blocks within {@code r}, up to 10. Skips chunk sections whose palette holds no light source. */
+    /** Placed light sources within {@code r}, up to 10. Skips chunk sections whose palette holds no light source. */
     static int countLights(ServerLevel level, BlockPos c, int r) {
         int n = 0;
         BlockPos.MutableBlockPos m = new BlockPos.MutableBlockPos();
@@ -187,7 +207,7 @@ public final class EnhancedMobs {
                     int y0 = Math.max(sy << 4, c.getY() - r), y1 = Math.min((sy << 4) + 15, c.getY() + r);
                     int z0 = Math.max(sz << 4, c.getZ() - r), z1 = Math.min((sz << 4) + 15, c.getZ() + r);
                     for (int x = x0; x <= x1; x++) for (int y = y0; y <= y1; y++) for (int z = z0; z <= z1; z++) {
-                        if (section.getBlockState(x & 15, y & 15, z & 15).getLightEmission() > 0 && ++n >= 10) return n;
+                        if (placedLight(section.getBlockState(x & 15, y & 15, z & 15)) && ++n >= 10) return n;
                     }
                 }
             }

@@ -64,7 +64,14 @@ public final class Meals {
 
     private Meals() {}
 
-    public static boolean isIngredient(ItemStack s) { return INGREDIENTS.containsKey(s.getItem()); }
+    /** Raw foods go in as their cooked selves: it's a pot over a fire. */
+    public static final Map<Item, Item> RAW = Map.of(Items.BEEF, Items.COOKED_BEEF, Items.PORKCHOP, Items.COOKED_PORKCHOP,
+            Items.MUTTON, Items.COOKED_MUTTON, Items.CHICKEN, Items.COOKED_CHICKEN, Items.RABBIT, Items.COOKED_RABBIT,
+            Items.COD, Items.COOKED_COD, Items.SALMON, Items.COOKED_SALMON, Items.POTATO, Items.BAKED_POTATO);
+
+    public static Item cooked(Item i) { return RAW.getOrDefault(i, i); }
+
+    public static boolean isIngredient(ItemStack s) { return INGREDIENTS.containsKey(cooked(s.getItem())); }
     public static boolean isSeasoning(ItemStack s) { return SEASONINGS.contains(s.getItem()); }
 
     public static ItemStack create(List<Item> foods) {

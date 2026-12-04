@@ -16,6 +16,10 @@ public final class ModMenus {
             Identifier.fromNamespaceAndPath(Minceraft.MOD_ID, "statue"),
             new net.fabricmc.fabric.api.menu.v1.ExtendedMenuType<>(com.minceraft.statue.StatueMenu::new, com.minceraft.statue.StatueMenu.Opening.CODEC));
 
+    public static final MenuType<com.minceraft.age.AgeMenu> AGES = Registry.register(BuiltInRegistries.MENU,
+            Identifier.fromNamespaceAndPath(Minceraft.MOD_ID, "ages"),
+            new net.fabricmc.fabric.api.menu.v1.ExtendedMenuType<>(com.minceraft.age.AgeMenu::new, com.minceraft.age.AgeMenu.Opening.CODEC));
+
     private ModMenus() {}
 
     public static void init() {}

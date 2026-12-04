@@ -130,13 +130,47 @@ public final class Enchants {
             if (t % 100 == 0) strip(p);
             if (t % 40 == 0 && level(p, EquipmentSlot.MAINHAND, ECHO_SENSE) > 0) echo(p);
             wallkick(p);
+            reel(p);
         }
     }
+
+    // ---- Reeling (Tether, Grapple): pulled to a point over a few ticks, on the ground or in the air ----
+
+    private record Reel(Vec3 to, long until) {}
+    private static final Map<UUID, Reel> REELS = new HashMap<>();
+    static final int REEL_TICKS = 40;
+
+    /** Start pulling {@code p} toward {@code to}. Each tick sets their velocity, so ground friction can't stall it. */
+    static void startReel(ServerPlayer p, Vec3 to) {
+        REELS.put(p.getUUID(), new Reel(to, p.level().getGameTime() + REEL_TICKS));
+        reel(p);
+    }
+
+    private static void reel(ServerPlayer p) {
+        Reel r = REELS.get(p.getUUID());
+        if (r == null) return;
+        Vec3 d = r.to().subtract(p.position());
+        double dist = d.length();
+        if (dist < 1.2 || p.level().getGameTime() > r.until() || p.isShiftKeyDown() || !p.isAlive() || p.isPassenger()) {
+            REELS.remove(p.getUUID());
+            return;
+        }
+        double speed = Math.min(1.4, 0.35 + dist * 0.15);
+        Vec3 v = d.normalize().scale(speed);
+        // a little lift so the pull clears the ground and steps, and cancels gravity on the way
+        p.setDeltaMovement(v.x, v.y + (p.onGround() ? 0.3 : 0.08), v.z);
+        p.connection.send(new net.minecraft.network.protocol.game.ClientboundSetEntityMotionPacket(p));
+        p.resetFallDistance();
+        if (p.level().getGameTime() % 3 == 0) ((ServerLevel) p.level()).sendParticles(ParticleTypes.CRIT, p.getX(), p.getY() + 0.5, p.getZ(), 2, 0.2, 0.2, 0.2, 0.02);
+    }
+
+    public static boolean reeling(ServerPlayer p) { return REELS.containsKey(p.getUUID()); }
 
     public static void forget(UUID id) {
         PARRY_UNTIL.remove(id);
         LUNGE_READY.remove(id);
         KICKS.remove(id);
+        REELS.remove(id);
     }
 
     /** Remove stat enchantments from everything a player carries. Books left with nothing become plain books. */
@@ -273,10 +307,9 @@ public final class Enchants {
             Vec3 to = hit.getLocation().subtract(owner.position());
             double dist = to.length();
             if (dist > 2 && dist < 48) {
-                Vec3 pull = to.normalize().scale(Math.min(2.6, 0.6 + dist * 0.09));
-                owner.setDeltaMovement(pull.x, pull.y * 0.8 + 0.45, pull.z);
-                owner.syncVelocity = true;
-                owner.fallDistance = 0;
+                Direction f = hit.getDirection();
+                // feet end up just off the struck face: on top of a floor, beside a wall with the arrow at chest height
+                startReel(owner, hit.getLocation().add(f.getStepX() * 0.6, f == Direction.UP ? 0.05 : f == Direction.DOWN ? -1.9 : -1.0, f.getStepZ() * 0.6));
                 level.playSound(null, owner.blockPosition(), SoundEvents.FISHING_BOBBER_RETRIEVE, SoundSource.PLAYERS, 1f, 0.6f);
             }
             return false;
@@ -311,10 +344,7 @@ public final class Enchants {
         Vec3 to = hook.position().subtract(owner.position());
         double dist = to.length();
         if (dist < 1.5) return;
-        Vec3 pull = to.normalize().scale(Math.min(2.2, 0.5 + dist * 0.1));
-        owner.setDeltaMovement(pull.x, pull.y * 0.8 + 0.4, pull.z);
-        owner.syncVelocity = true;
-        owner.fallDistance = 0;
+        startReel(owner, hook.position());
         level.playSound(null, owner.blockPosition(), SoundEvents.FISHING_BOBBER_RETRIEVE, SoundSource.PLAYERS, 1f, 0.8f);
     }
 

@@ -25,6 +25,8 @@ import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.state.BlockState;
 
+import net.minecraft.world.phys.Vec3;
+
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.Iterator;
@@ -64,7 +66,13 @@ public final class Waves {
             this.level = level; this.stage = stage; this.participants = participants; this.endsAt = endsAt; this.siege = siege;
         }
         public int pendingCount() { return pending.size(); }
+        /** Mobs climbing up out of the floor: still frozen, buried, and unhurtable. */
+        final List<Rising> rising = new ArrayList<>();
+        /** How many of each kind this wave has sent (pending included), for the per-wave caps. */
+        final java.util.Map<EntityType<?>, Integer> sent = new java.util.HashMap<>();
     }
+
+    record Rising(Mob mob, long start, double fromY, double toY) {}
 
     private Waves() {}
 
@@ -72,7 +80,14 @@ public final class Waves {
         ServerLivingEntityEvents.AFTER_DEATH.register((entity, source) -> {
             if (!entity.entityTags().contains(TAG)) return;
             for (Wave w : ACTIVE) w.mobs.remove(entity.getUUID());
+            // ordinary wave mobs sometimes leave a shard (enhanced ones have their own, better odds)
+            if (entity.level() instanceof ServerLevel level && com.minceraft.mobs.EnhancedMobs.data(entity) == null
+                    && level.getRandom().nextDouble() < ModConfig.get().caving.waveShardChance) {
+                entity.spawnAtLocation(level, new ItemStack(ModItems.DEEP_SHARD));
+            }
         });
+        // still climbing out of the floor: no suffocating in it, and no hitting it before it's up
+        ServerLivingEntityEvents.ALLOW_DAMAGE.register((entity, source, amount) -> !entity.entityTags().contains(TAG) || !rising(entity));
         ServerEntityEvents.ENTITY_LOAD.register((entity, level) -> {
             if (entity.entityTags().contains(TAG) && ACTIVE.stream().noneMatch(w -> w.mobs.contains(entity.getUUID()))) entity.discard();
         });
@@ -110,7 +125,7 @@ public final class Waves {
         w.nextSiegeAt = now + c.siegeIntervalSeconds * 20L;
         if (w.pending.size() + w.mobs.size() >= c.siegeCap) return;
         for (BlockPos spot : pickSpots(level, p.blockPosition(), 1, level.getRandom())) {
-            w.pending.add(new Pending(spot, now + WARN_TICKS, pickType(level.getRandom(), 4, p.getY())));
+            w.pending.add(new Pending(spot, now + WARN_TICKS, pickType(w, level.getRandom(), 4, p.getY())));
         }
     }
 
@@ -134,7 +149,7 @@ public final class Waves {
         for (ServerPlayer p : group) heard = Math.max(heard, com.minceraft.boon.Boons.waveWarningTicks(p));
         for (int i = 0; i < spots.size(); i++) {
             long at = now + WARN_TICKS + heard + (long) spread * i / Math.max(1, spots.size());
-            wave.pending.add(new Pending(spots.get(i), at, pickType(level.getRandom(), stage, trigger.getY())));
+            wave.pending.add(new Pending(spots.get(i), at, pickType(wave, level.getRandom(), stage, trigger.getY())));
         }
         ACTIVE.add(wave);
         for (ServerPlayer p : group) {
@@ -147,7 +162,26 @@ public final class Waves {
         return wave;
     }
 
-    private static EntityType<? extends Mob> pickType(RandomSource r, int stage, double y) {
+    /** A random wave mob, rerolled past any kind the wave has already sent its cap of. */
+    public static EntityType<? extends Mob> pickType(Wave w, RandomSource r, int stage, double y) {
+        ModConfig.Caving c = ModConfig.get().caving;
+        EntityType<? extends Mob> t = EntityTypes.ZOMBIE;
+        for (int i = 0; i < 12; i++) {
+            t = rollType(r, stage, y);
+            boolean skeleton = t == EntityTypes.SKELETON || t == EntityTypes.STRAY;
+            if (skeleton && sent(w, EntityTypes.SKELETON) + sent(w, EntityTypes.STRAY) >= c.waveMaxSkeletons) continue;
+            if (t == EntityTypes.WITCH && sent(w, EntityTypes.WITCH) >= c.waveMaxWitches) continue;
+            break;
+        }
+        if ((t == EntityTypes.SKELETON || t == EntityTypes.STRAY) && sent(w, EntityTypes.SKELETON) + sent(w, EntityTypes.STRAY) >= c.waveMaxSkeletons) t = EntityTypes.ZOMBIE;
+        if (t == EntityTypes.WITCH && sent(w, EntityTypes.WITCH) >= c.waveMaxWitches) t = EntityTypes.ZOMBIE;
+        w.sent.merge(t, 1, Integer::sum);
+        return t;
+    }
+
+    private static int sent(Wave w, EntityType<?> t) { return w.sent.getOrDefault(t, 0); }
+
+    private static EntityType<? extends Mob> rollType(RandomSource r, int stage, double y) {
         int roll = r.nextInt(100);
         if (stage >= 2 && roll < 8) return EntityTypes.WITCH;
         if (roll < 35) return y < 0 && stage >= 3 && r.nextBoolean() ? EntityTypes.HUSK : EntityTypes.ZOMBIE;
@@ -214,6 +248,7 @@ public final class Waves {
                     emerge(w, p, floor);
                 }
             }
+            tickRising(w, now);
             if (now % 20 == 0) retarget(w);
             if (w.siege && now < w.endsAt) continue;
             if (!w.siege && w.pending.isEmpty() && w.mobs.isEmpty()) {
@@ -226,22 +261,67 @@ public final class Waves {
         }
     }
 
+    /**
+     * The mob starts buried under {@code p.floor} and climbs out over {@code waveRiseTicks}: frozen, unhurtable and
+     * passing through the floor until it stands on it, while the ground cracks and spits dirt around it.
+     */
     private static Mob emerge(Wave w, Pending p, BlockState floor) {
         ServerLevel level = w.level;
         Mob mob = p.type.create(level, EntitySpawnReason.EVENT);
         if (mob == null) return null;
-        mob.snapTo(p.floor.getX() + 0.5, p.floor.getY(), p.floor.getZ() + 0.5, level.getRandom().nextFloat() * 360f, 0f);
+        double x = p.floor.getX() + 0.5, z = p.floor.getZ() + 0.5, top = p.floor.getY();
+        mob.snapTo(x, top, z, level.getRandom().nextFloat() * 360f, 0f);
         mob.finalizeSpawn(level, level.getCurrentDifficultyAt(p.floor), EntitySpawnReason.EVENT, null);
         AttributeInstance follow = mob.getAttribute(Attributes.FOLLOW_RANGE);
         if (follow != null && follow.getBaseValue() < 64) follow.setBaseValue(64);
         mob.addTag(TAG);
         mob.setPersistenceRequired();
+        double buried = top - mob.getBbHeight() - 0.1;
+        mob.snapTo(x, buried, z, mob.getYRot(), 0f);
+        mob.setNoAi(true);
+        mob.setNoGravity(true);
+        mob.noPhysics = true;
         // counted before it's added: the load hook discards wave mobs that no wave owns
         w.mobs.add(mob.getUUID());
         if (!level.addFreshEntity(mob)) { w.mobs.remove(mob.getUUID()); return null; }
-        level.sendParticles(new BlockParticleOption(ParticleTypes.BLOCK, floor), mob.getX(), mob.getY() + 0.2, mob.getZ(), 25, 0.4, 0.3, 0.4, 0.15);
+        w.rising.add(new Rising(mob, level.getGameTime(), buried, top));
+        level.sendParticles(new BlockParticleOption(ParticleTypes.BLOCK, floor), x, top + 0.1, z, 25, 0.4, 0.1, 0.4, 0.15);
         level.playSound(null, p.floor, SoundEvents.WARDEN_DIG, SoundSource.HOSTILE, 0.8f, 1.3f);
         return mob;
+    }
+
+    private static void tickRising(Wave w, long now) {
+        int ticks = Math.max(1, ModConfig.get().caving.waveRiseTicks);
+        Iterator<Rising> it = w.rising.iterator();
+        while (it.hasNext()) {
+            Rising r = it.next();
+            Mob mob = r.mob();
+            if (mob.isRemoved()) { it.remove(); continue; }
+            double f = Math.min(1, (now - r.start()) / (double) ticks);
+            double eased = 1 - (1 - f) * (1 - f);
+            mob.setPos(mob.getX(), r.fromY() + (r.toY() - r.fromY()) * eased, mob.getZ());
+            mob.setDeltaMovement(Vec3.ZERO);
+            BlockPos under = BlockPos.containing(mob.getX(), r.toY() - 0.5, mob.getZ());
+            BlockState floor = w.level.getBlockState(under);
+            if (now % 3 == 0 && !floor.isAir()) {
+                w.level.sendParticles(new BlockParticleOption(ParticleTypes.BLOCK, floor), mob.getX(), r.toY() + 0.05, mob.getZ(), 5, 0.35, 0.02, 0.35, 0.08);
+                if (now % 9 == 0) w.level.playSound(null, under, floor.getSoundType().getHitSound(), SoundSource.HOSTILE, 0.8f, 0.6f);
+            }
+            if (f >= 1) {
+                mob.setNoAi(false);
+                mob.setNoGravity(false);
+                mob.noPhysics = false;
+                w.level.sendParticles(new BlockParticleOption(ParticleTypes.BLOCK, floor.isAir() ? net.minecraft.world.level.block.Blocks.DIRT.defaultBlockState() : floor),
+                        mob.getX(), r.toY() + 0.2, mob.getZ(), 15, 0.4, 0.2, 0.4, 0.12);
+                it.remove();
+            }
+        }
+    }
+
+    /** Is {@code mob} still climbing out of the floor? */
+    public static boolean rising(Entity mob) {
+        for (Wave w : ACTIVE) for (Rising r : w.rising) if (r.mob() == mob) return true;
+        return false;
     }
 
     private static void retarget(Wave w) {

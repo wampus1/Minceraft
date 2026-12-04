@@ -19,7 +19,7 @@ import net.minecraft.world.phys.shapes.VoxelShape;
 
 /** A pot over a small fire. Right-click to cook a meal. */
 public class CookingPotBlock extends Block {
-    private static final VoxelShape SHAPE = Shapes.or(Block.box(1, 0, 1, 15, 3, 15), Block.box(2, 3, 2, 14, 12, 14));
+    private static final VoxelShape SHAPE = Shapes.or(Block.box(0, 0, 0, 16, 7, 16), Block.box(2, 7, 2, 14, 14, 14));
 
     public CookingPotBlock(Properties props) { super(props); }
 
@@ -38,7 +38,7 @@ public class CookingPotBlock extends Block {
     @Override
     public void animateTick(BlockState state, Level level, BlockPos pos, RandomSource random) {
         if (random.nextInt(3) == 0) {
-            level.addParticle(ParticleTypes.SMOKE, pos.getX() + 0.5 + random.nextGaussian() * 0.15, pos.getY() + 0.8, pos.getZ() + 0.5 + random.nextGaussian() * 0.15, 0, 0.03, 0);
+            level.addParticle(ParticleTypes.SMOKE, pos.getX() + 0.5 + random.nextGaussian() * 0.15, pos.getY() + 0.95, pos.getZ() + 0.5 + random.nextGaussian() * 0.15, 0, 0.03, 0);
         }
     }
 }

@@ -89,7 +89,6 @@
   "minceraft.age.next": "Next: %s",
   "minceraft.age.req.adventure": "Adventure item: no personal limit",
   "minceraft.age.req.any_of": "Accepts any of %s item types",
-  "minceraft.age.req.click": "Click to give from your inventory",
   "minceraft.age.req.per_item": "At most %s of each type",
   "minceraft.age.req.progress": "Delivered: %s / %s",
   "minceraft.age.req.tag": "Accepts any %s",
@@ -128,7 +127,7 @@
   "minceraft.hearts.show.gift_wait": "Your next heart gift is ready in %s active days.",
   "minceraft.meal.lore_line": "%s: %s (%s min)",
   "minceraft.pot.cook": "Cook",
-  "minceraft.pot.info.1": "Top row: 3 to 6 different foods",
+  "minceraft.pot.info.1": "Top row: 3 to 6 different foods, raw or cooked",
   "minceraft.pot.info.2": "Middle row: one seasoning per food (sugar, cocoa, mushrooms, kelp, nether wart)",
   "minceraft.pot.info.3": "Right: a platter. Place the meal and bite each food for its effect.",
   "minceraft.pot.info.title": "Cooking a Meal",
@@ -170,5 +169,14 @@
   "block.minceraft.vault_chiseled_copper": "Warded Chiseled Copper",
   "block.minceraft.vault_cover": "Warded Tuff Pillar",
   "block.minceraft.vault_grate": "Warded Copper Grate",
-  "block.minceraft.vault_portcullis": "Boss Vault Portcullis"
+  "block.minceraft.vault_portcullis": "Boss Vault Portcullis",
+  "minceraft.pot.why.not_food": "Something in the top row isn't a food the pot takes",
+  "minceraft.pot.why.twice": "Each food in the top row must be different",
+  "minceraft.pot.why.few": "Needs at least %s different foods",
+  "minceraft.pot.why.not_seasoning": "Something in the middle row isn't a seasoning",
+  "minceraft.pot.why.seasoning": "Needs one seasoning per food (%s)",
+  "minceraft.pot.why.platter": "Needs a platter on the right",
+  "minceraft.age.give": "Give",
+  "minceraft.age.screen.share": "Your share",
+  "minceraft.age.screen.done": "Every age has been reached."
 }

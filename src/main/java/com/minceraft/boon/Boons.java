@@ -74,6 +74,8 @@ public final class Boons {
     private Boons() {}
 
     public static void init() {
+        // a mined ore's outline goes the moment it breaks, not at the next scan
+        net.fabricmc.fabric.api.event.player.PlayerBlockBreakEvents.AFTER.register((level, player, pos, state, be) -> oreGone(pos));
         BoonHud.init();
         UseEntityCallback.EVENT.register((player, level, hand, entity, hit) -> {
             if (level.isClientSide() || !(player instanceof ServerPlayer sp) || !entity.entityTags().contains(BoonPillar.ORB_TAG)) return InteractionResult.PASS;
@@ -464,11 +466,22 @@ public final class Boons {
             BlockState s = level.getBlockState(pos);
             d.setBlockState(s);
             d.setPos(pos.getX(), pos.getY(), pos.getZ());
-            d.setTransformation(new Transformation(new Vector3f(-0.005f, -0.005f, -0.005f), null, new Vector3f(1.01f, 1.01f, 1.01f), null));
+            // a hair inside the ore, so the real block (and its mining cracks) draws over it; only the glow shows through
+            d.setTransformation(new Transformation(new Vector3f(0.01f, 0.01f, 0.01f), null, new Vector3f(0.98f, 0.98f, 0.98f), null));
             d.setGlowingTag(true);
             d.setGlowColorOverride(s.getMapColor(level, pos).col);
             PrivateView.spawn(p, d);
             shown.put(pos, d);
+        }
+    }
+
+    /** An outlined ore at {@code pos} was mined (or otherwise broken): drop its outline for everyone seeing it. */
+    public static void oreGone(BlockPos pos) {
+        for (Map.Entry<UUID, Map<BlockPos, Display.BlockDisplay>> e : PROSPECT.entrySet()) {
+            Display.BlockDisplay d = e.getValue().remove(pos);
+            if (d == null) continue;
+            ServerPlayer p = d.level().getServer().getPlayerList().getPlayer(e.getKey());
+            if (p != null) PrivateView.remove(p, new int[]{d.getId()});
         }
     }
 

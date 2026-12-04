@@ -34,10 +34,14 @@ public final class CookingMenu extends ChestMenu {
     public static final int[] FOOD = {0, 1, 2, 3, 4, 5};
     public static final int[] SEASON = {9, 10, 11, 12, 13, 14};
     public static final int PLATTER = 16, INFO = 7, COOK = 22;
+    /** Test access to the pot's slots. */
+    public SimpleContainer box() { return box; }
 
     private final SimpleContainer box;
     private final ServerPlayer player;
     private final BlockPos pot;
+    /** The Cook button is showing why the last try failed (until the next click). */
+    private boolean failed;
 
     public CookingMenu(int id, Inventory inv, ServerPlayer player, BlockPos pot) {
         this(id, inv, player, pot, new SimpleContainer(27));
@@ -69,6 +73,7 @@ public final class CookingMenu extends ChestMenu {
     @Override
     public void clicked(int slotIndex, int button, ContainerInput input, Player who) {
         if (input == ContainerInput.PICKUP_ALL) { sendAllDataToRemote(); return; }
+        if (failed) { failed = false; drawButtons(); }
         if (slotIndex >= 0 && slotIndex < 27 && !isInput(slotIndex)) {
             if (slotIndex == COOK && input == ContainerInput.PICKUP) cook();
             sendAllDataToRemote();
@@ -83,26 +88,34 @@ public final class CookingMenu extends ChestMenu {
         return ItemStack.EMPTY;
     }
 
-    private void cook() {
-        List<Item> foods = new ArrayList<>();
+    /** Why the pot's contents won't cook, or null if they will. Also fills {@code foods} with what's cooked. */
+    public String problem(List<Item> foods) {
         Set<Item> seen = new HashSet<>();
         for (int s : FOOD) {
             ItemStack st = box.getItem(s);
             if (st.isEmpty()) continue;
-            if (!Meals.isIngredient(st)) { fizzle(); return; }
-            if (!seen.add(st.getItem())) { fizzle(); return; }
-            foods.add(st.getItem());
+            if (!Meals.isIngredient(st)) return "not_food";
+            Item food = Meals.cooked(st.getItem());
+            if (!seen.add(food)) return "twice";
+            foods.add(food);
         }
-        if (foods.size() < Meals.MIN) { fizzle(); return; }
+        if (foods.size() < Meals.MIN) return "few";
         int seasonings = 0;
         for (int s : SEASON) {
             ItemStack st = box.getItem(s);
             if (st.isEmpty()) continue;
-            if (!Meals.isSeasoning(st)) { fizzle(); return; }
+            if (!Meals.isSeasoning(st)) return "not_seasoning";
             seasonings += st.getCount();
         }
-        if (seasonings < foods.size()) { fizzle(); return; }
-        if (!box.getItem(PLATTER).is(ModItems.PLATTER)) { fizzle(); return; }
+        if (seasonings < foods.size()) return "seasoning";
+        if (!box.getItem(PLATTER).is(ModItems.PLATTER)) return "platter";
+        return null;
+    }
+
+    private void cook() {
+        List<Item> foods = new ArrayList<>();
+        String why = problem(foods);
+        if (why != null) { fizzle(why, foods.size()); return; }
 
         for (int s : FOOD) if (!box.getItem(s).isEmpty()) box.getItem(s).shrink(1);
         int left = foods.size();
@@ -121,7 +134,10 @@ public final class CookingMenu extends ChestMenu {
     }
 
     /** The mix is wrong: the pot hisses and belches smoke. Players work out recipes by trying. */
-    private void fizzle() {
+    private void fizzle(String why, int foods) {
+        // the Cook button turns to a barrier naming what's wrong, until the next click
+        box.setItem(COOK, Icons.of(Items.BARRIER, Msg.tr("pot.why." + why, Math.max(Meals.MIN, foods)).withStyle(ChatFormatting.RED)));
+        failed = true;
         ServerLevel level = (ServerLevel) player.level();
         level.playSound(null, pot, SoundEvents.FIRE_EXTINGUISH, SoundSource.BLOCKS, 0.6f, 1.4f);
         level.sendParticles(ParticleTypes.LARGE_SMOKE, pot.getX() + 0.5, pot.getY() + 1, pot.getZ() + 0.5, 5, 0.15, 0.1, 0.15, 0.01);

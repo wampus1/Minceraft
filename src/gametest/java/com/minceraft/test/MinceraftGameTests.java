@@ -485,6 +485,32 @@ public class MinceraftGameTests {
     }
 
     @GameTest
+    public void cookingPotTakesRawFoodAndSaysWhyNot(GameTestHelper h) {
+        ServerPlayer p = player(h, "Cook");
+        var menu = new com.minceraft.meal.CookingMenu(1, p.getInventory(), p, h.absolutePos(new BlockPos(1, 1, 1)));
+        var box = menu.box();
+        box.setItem(0, new ItemStack(net.minecraft.world.item.Items.BEEF));
+        box.setItem(1, new ItemStack(net.minecraft.world.item.Items.CHICKEN));
+        box.setItem(2, new ItemStack(net.minecraft.world.item.Items.MUTTON));
+        box.setItem(9, new ItemStack(net.minecraft.world.item.Items.SUGAR, 3));
+        check(h, "platter".equals(menu.problem(new java.util.ArrayList<>())), "missing platter not named: " + menu.problem(new java.util.ArrayList<>()));
+        box.setItem(com.minceraft.meal.CookingMenu.PLATTER, new ItemStack(com.minceraft.registry.ModItems.PLATTER));
+        var foods = new java.util.ArrayList<net.minecraft.world.item.Item>();
+        check(h, menu.problem(foods) == null, "raw meats, 3 sugar and a platter refused: " + menu.problem(new java.util.ArrayList<>()));
+        check(h, foods.contains(net.minecraft.world.item.Items.COOKED_BEEF), "raw beef not cooked: " + foods);
+        box.setItem(3, new ItemStack(net.minecraft.world.item.Items.COOKED_BEEF));
+        check(h, "twice".equals(menu.problem(new java.util.ArrayList<>())), "raw and cooked beef counted as different foods");
+        box.setItem(3, ItemStack.EMPTY);
+        menu.clicked(com.minceraft.meal.CookingMenu.COOK, 0, net.minecraft.world.inventory.ContainerInput.PICKUP, p);
+        check(h, box.getItem(0).isEmpty() && box.getItem(com.minceraft.meal.CookingMenu.PLATTER).isEmpty(), "cooking didn't use the inputs");
+        menu.clicked(com.minceraft.meal.CookingMenu.COOK, 0, net.minecraft.world.inventory.ContainerInput.PICKUP, p);
+        check(h, box.getItem(com.minceraft.meal.CookingMenu.COOK).is(net.minecraft.world.item.Items.BARRIER), "an empty pot's Cook button doesn't show why");
+        p.closeContainer();
+        cleanup(h);
+        h.succeed();
+    }
+
+    @GameTest
     public void combatComponentTweaks(GameTestHelper h) {
         check(h, new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.POTION).getMaxStackSize() == 6, "potions don't stack to 6");
         var cd = new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.WIND_CHARGE).get(net.minecraft.core.component.DataComponents.USE_COOLDOWN);
@@ -581,10 +607,67 @@ public class MinceraftGameTests {
             // the first mobs are out, alive, and still counted by the wave (the load hook must not eat them)
             long alive = wave.mobs.stream().map(level::getEntity).filter(e -> e != null && e.isAlive()).count();
             check(h, alive > 0 && alive == wave.mobs.size(), "wave mobs alive " + alive + " of " + wave.mobs.size());
-            com.minceraft.cave.Waves.clear();
+            com.minceraft.cave.Waves.active().remove(wave);
+            wave.mobs.stream().map(level::getEntity).filter(java.util.Objects::nonNull).forEach(net.minecraft.world.entity.Entity::discard);
             for (int x = -30; x <= 30; x++) for (int z = -30; z <= 30; z++) level.setBlockAndUpdate(base.offset(x, -1, z), net.minecraft.world.level.block.Blocks.AIR.defaultBlockState());
             cleanup(h);
             h.succeed();
+        });
+    }
+
+    @GameTest
+    public void wavesCapSkeletonsAndWitches(GameTestHelper h) {
+        var level = h.getLevel();
+        ServerPlayer p = player(h, "CapBait");
+        var wave = com.minceraft.cave.Waves.start(level, p, 3);
+        var rand = net.minecraft.util.RandomSource.create(7);
+        int skeletons = 0, witches = 0;
+        for (int i = 0; i < 300; i++) {
+            var t = com.minceraft.cave.Waves.pickType(wave, rand, 3, -40);
+            if (t == net.minecraft.world.entity.EntityTypes.SKELETON || t == net.minecraft.world.entity.EntityTypes.STRAY) skeletons++;
+            if (t == net.minecraft.world.entity.EntityTypes.WITCH) witches++;
+        }
+        var c = com.minceraft.config.ModConfig.get().caving;
+        check(h, skeletons <= c.waveMaxSkeletons && witches <= c.waveMaxWitches, "skeletons " + skeletons + ", witches " + witches);
+        com.minceraft.cave.Waves.active().remove(wave);
+        cleanup(h);
+        h.succeed();
+    }
+
+    @GameTest(maxTicks = 300)
+    public void waveMobsRiseOutOfTheFloor(GameTestHelper h) {
+        var level = h.getLevel();
+        BlockPos base = h.absolutePos(new BlockPos(0, 0, 0)).offset(0, 50, 0);
+        var stone = net.minecraft.world.level.block.Blocks.STONE.defaultBlockState();
+        for (int x = -6; x <= 6; x++) for (int z = -6; z <= 6; z++) level.setBlockAndUpdate(base.offset(x, -1, z), stone);
+        ServerPlayer p = player(h, "RiseBait");
+        p.teleportTo(base.getX() + 0.5, base.getY(), base.getZ() + 0.5);
+        // spots close in, so the floor stays small and doesn't shade other tests' sky
+        var cfg = com.minceraft.config.ModConfig.get().caving;
+        int minD = cfg.waveMinDistance, maxD = cfg.waveMaxDistance;
+        cfg.waveMinDistance = 2; cfg.waveMaxDistance = 5;
+        var wave = com.minceraft.cave.Waves.start(level, p, 1);
+        cfg.waveMinDistance = minD; cfg.waveMaxDistance = maxD;
+        java.util.function.Supplier<net.minecraft.world.entity.Mob> risingMob = () -> wave.mobs.stream().map(level::getEntity)
+                .filter(e -> e instanceof net.minecraft.world.entity.Mob && com.minceraft.cave.Waves.rising(e)).map(e -> (net.minecraft.world.entity.Mob) e).findFirst().orElse(null);
+        Runnable done = () -> {
+            com.minceraft.cave.Waves.active().remove(wave);
+            wave.mobs.stream().map(level::getEntity).filter(java.util.Objects::nonNull).forEach(net.minecraft.world.entity.Entity::discard);
+            for (int x = -6; x <= 6; x++) for (int z = -6; z <= 6; z++) level.setBlockAndUpdate(base.offset(x, -1, z), net.minecraft.world.level.block.Blocks.AIR.defaultBlockState());
+            cleanup(h);
+        };
+        waitFor(h, 200, () -> risingMob.get() != null, () -> {
+            net.minecraft.world.entity.Mob m = risingMob.get();
+            if (m == null) { done.run(); h.fail("no mob ever rose"); return; }
+            check(h, m.getY() < base.getY() - 0.3, "rising mob not buried: y " + m.getY() + " floor " + base.getY());
+            check(h, m.isNoAi(), "rising mob already moving");
+            check(h, !m.hurtServer(level, level.damageSources().generic(), 4f), "rising mob could be hurt");
+            waitFor(h, 80, () -> !com.minceraft.cave.Waves.rising(m), () -> {
+                check(h, !com.minceraft.cave.Waves.rising(m) && !m.isNoAi(), "mob never finished rising");
+                check(h, Math.abs(m.getY() - base.getY()) < 0.6, "risen mob not on the floor: y " + m.getY());
+                done.run();
+                h.succeed();
+            });
         });
     }
 
@@ -652,10 +735,25 @@ public class MinceraftGameTests {
     @GameTest
     public void enhanceChanceFollowsDepthDisturbanceAndLight(GameTestHelper h) {
         check(h, com.minceraft.mobs.EnhancedMobs.enhanceChance(10, 0, 0) == 0, "chance above Y 0");
-        check(h, Math.abs(com.minceraft.mobs.EnhancedMobs.enhanceChance(-64, 0, 0) - 0.05) < 1e-9, "base at -64");
-        check(h, Math.abs(com.minceraft.mobs.EnhancedMobs.enhanceChance(-64, 180, 0) - 0.10) < 1e-9, "cap");
-        check(h, Math.abs(com.minceraft.mobs.EnhancedMobs.enhanceChance(-64, 180, 3) - 0.07) < 1e-9, "light reduction");
-        check(h, com.minceraft.mobs.EnhancedMobs.enhanceChance(-64, 1000, 0) <= 0.10, "over cap");
+        check(h, Math.abs(com.minceraft.mobs.EnhancedMobs.enhanceChance(-64, 0, 0) - 0.10) < 1e-9, "base at -64");
+        check(h, Math.abs(com.minceraft.mobs.EnhancedMobs.enhanceChance(-64, 180, 0) - 0.20) < 1e-9, "cap");
+        check(h, Math.abs(com.minceraft.mobs.EnhancedMobs.enhanceChance(-64, 180, 3) - 0.14) < 1e-9, "light reduction");
+        check(h, com.minceraft.mobs.EnhancedMobs.enhanceChance(-64, 1000, 0) <= 0.20, "over cap");
+        check(h, com.minceraft.mobs.EnhancedMobs.waveChance(-48, 0) > 0.2, "wave mobs not likelier");
+        // the cave's own lights don't count against enhancement, only placed ones
+        BlockPos c = h.absolutePos(new BlockPos(2, 2, 2));
+        h.getLevel().setBlockAndUpdate(c, net.minecraft.world.level.block.Blocks.LAVA.defaultBlockState());
+        h.getLevel().setBlockAndUpdate(c.east(), net.minecraft.world.level.block.Blocks.GLOW_LICHEN.defaultBlockState()
+                .setValue(net.minecraft.world.level.block.GlowLichenBlock.getFaceProperty(net.minecraft.core.Direction.DOWN), true));
+        h.getLevel().setBlockAndUpdate(c.west(), net.minecraft.world.level.block.Blocks.TORCH.defaultBlockState());
+        int lights;
+        try {
+            var m = com.minceraft.mobs.EnhancedMobs.class.getDeclaredMethod("countLights", ServerLevel.class, BlockPos.class, int.class);
+            m.setAccessible(true);
+            lights = (int) m.invoke(null, h.getLevel(), c, 4);
+        } catch (ReflectiveOperationException e) { throw new RuntimeException(e); }
+        check(h, lights == 1, "counted lights: " + lights);
+        for (BlockPos p : List.of(c, c.east(), c.west())) h.getLevel().setBlockAndUpdate(p, Blocks.AIR.defaultBlockState());
         h.succeed();
     }
 
@@ -1385,6 +1483,13 @@ public class MinceraftGameTests {
         check(h, token, "no heart gift made");
         check(h, !menu.giftReady(), "gift still ready after making it");
         check(h, !menu.clickMenuButton(p, com.minceraft.statue.StatueMenu.GIVE_ONE + 5), "giving to a missing row accepted");
+        menu.clickMenuButton(p, com.minceraft.statue.StatueMenu.AGES);
+        check(h, p.containerMenu instanceof com.minceraft.age.AgeMenu, "ages screen not open: " + p.containerMenu);
+        var ages = (com.minceraft.age.AgeMenu) p.containerMenu;
+        check(h, ages.opening().rows().size() == Math.min(com.minceraft.age.AgeMenu.MAX_ROWS, com.minceraft.age.AgeManager.requirements().size()), "age rows " + ages.opening().rows().size());
+        check(h, !ages.clickMenuButton(p, com.minceraft.age.AgeMenu.GIVE + 9), "giving to a missing requirement accepted");
+        ages.clickMenuButton(p, com.minceraft.age.AgeMenu.BACK);
+        check(h, p.containerMenu instanceof com.minceraft.statue.StatueMenu, "back didn't return to the statue");
         p.closeContainer();
         level.setBlockAndUpdate(heart, net.minecraft.world.level.block.Blocks.AIR.defaultBlockState());
         cleanup(h);

@@ -18,11 +18,15 @@ import java.util.UUID;
 
 /**
  * Cloud Boots: near Cloud Blocks (within 8) the wearer can walk on air, leaving short-lived puffs of cloud.
+ * The wearer's own client holds them up (see {@code client.CloudWalk}): players move themselves, so a puff placed by
+ * the server always arrives after they've already dropped past it. The puffs are the visible footing and tell the
+ * server there is ground under them.
  * Anywhere, pressing jump again after a moment in the air fires an air jet upward (6 s cooldown).
  */
 public final class CloudBoots {
     public static final int RANGE = 8;
     public static final int JET_COOLDOWN = 120;
+    public static final double JET_SPEED = 0.7;
 
     /** Per-wearer tracking: last jump input, ticks since last on the ground, last Y, and the cached cloud check. */
     private static final class State {
@@ -61,7 +65,9 @@ public final class CloudBoots {
 
             boolean jump = p.getLastClientInput().jump();
             // A fresh press after being airborne a few ticks: an ordinary jump (pressed on the ground) never counts.
-            if (jump && !st.jumpHeld && st.airTicks >= 4 && !p.isFallFlying() && !p.getCooldowns().isOnCooldown(boots)) {
+            // (not while standing on air near clouds: there jump is just a jump)
+            boolean airWalking = st.near && !p.isShiftKeyDown() && Math.abs(dy) < 0.01;
+            if (jump && !st.jumpHeld && st.airTicks >= 4 && !airWalking && !p.isFallFlying() && !p.getCooldowns().isOnCooldown(boots)) {
                 airJet(p, level, boots);
             }
             st.jumpHeld = jump;
@@ -89,7 +95,7 @@ public final class CloudBoots {
 
     private static void airJet(ServerPlayer p, ServerLevel level, ItemStack boots) {
         var v = p.getDeltaMovement();
-        p.setDeltaMovement(v.x, 0.9, v.z);
+        p.setDeltaMovement(v.x, JET_SPEED, v.z);
         // the client owns its own movement: tell it directly (this also cancels any fall speed)
         p.connection.send(new net.minecraft.network.protocol.game.ClientboundSetEntityMotionPacket(p));
         p.resetFallDistance();
@@ -98,7 +104,8 @@ public final class CloudBoots {
         level.playSound(null, p.blockPosition(), SoundEvents.BREEZE_JUMP, SoundSource.PLAYERS, 0.8f, 1.2f);
     }
 
-    private static boolean nearCloud(ServerLevel level, BlockPos center) {
+    /** Is there a Cloud Block within {@link #RANGE}? Works on either side (the client runs it to walk on air). */
+    public static boolean nearCloud(net.minecraft.world.level.Level level, BlockPos center) {
         // Cheap pre-check: skip the block scan unless a nearby chunk section's palette can hold cloud blocks.
         boolean maybe = false;
         for (int sx = (center.getX() - RANGE) >> 4; sx <= (center.getX() + RANGE) >> 4 && !maybe; sx++)

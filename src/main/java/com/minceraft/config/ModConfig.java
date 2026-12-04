@@ -60,6 +60,13 @@ public final class ModConfig {
         public int waveMaxDistance = 40;
         public int waveSpreadSeconds = 15;
         public int waveBurrowMinutes = 5;
+        /** Most skeletons (and strays) and witches one wave sends. */
+        public int waveMaxSkeletons = 4;
+        public int waveMaxWitches = 3;
+        /** Chance a wave mob that isn't enhanced drops a Deep Shard. */
+        public double waveShardChance = 0.05;
+        /** How long a wave mob takes to climb up out of the floor. */
+        public int waveRiseTicks = 40;
         public int collapseRadius = 24;
         public boolean collapseEnabled = true;
         /** At full disturbance a monster digs up every this many seconds while fewer than siegeCap are out. */

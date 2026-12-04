@@ -3,7 +3,7 @@
 - Fabric mod for Minecraft **26.3** (unobfuscated; Mojang names). Loom plugin `net.fabricmc.fabric-loom` (no remapping, no mappings line). Needs **JDK 25** and Gradle 9.8+ (wrapper pins 9.9.3).
 - Design source of truth: `DESIGN.md`.
 - Server logic in `src/main`, client-only code in `src/client`. GameTests in `src/gametest` (`./gradlew runGameTest`).
-- Player-facing UIs get their own screen in `src/client` (shrine, statue), not chest menus with items as buttons. Slotless screens use an `ExtendedMenuType` (opening data) + `ContainerData` (live numbers) + `clickMenuButton` ids, like `statue/StatueMenu`. `statue/ButtonMenu` remains only for older chest menus (ages). Use vanilla sounds/particles/textures so visuals match Minecraft.
+- Player-facing UIs get their own screen in `src/client` (shrine, statue), not chest menus with items as buttons. Slotless screens use an `ExtendedMenuType` (opening data) + `ContainerData` (live numbers) + `clickMenuButton` ids, like `statue/StatueMenu`. The statue's ages page (`age/AgeMenu`, `AgeScreen`) follows the same pattern. Container data travels as shorts: clamp to 32767. Use vanilla sounds/particles/textures so visuals match Minecraft.
 - Show, don't tell: never send players chat or action-bar text. Use `util/Fx` cues (deny, locked, good, heartLost, ...) or in-world displays; a test fails if `Msg.info/good/bad` come back.
 - All tunable numbers live in `config/ModConfig.java` (written to `config/minceraft.json`).
 - Player state that must work while players are offline lives in `data/MinceraftState` (world SavedData), not entity attachments.
