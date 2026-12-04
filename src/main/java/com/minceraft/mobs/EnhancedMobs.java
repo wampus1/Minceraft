@@ -279,7 +279,7 @@ public final class EnhancedMobs {
                 Vec3 dir = target.position().subtract(mob.position()).multiply(1, 0, 1).normalize();
                 if (mob.getHealth() < mob.getMaxHealth() * 0.3f) dir = dir.reverse();
                 mob.setDeltaMovement(dir.x * 1.1, 0.25, dir.z * 1.1);
-                mob.needsSync = true;
+                mob.syncVelocity = true;
                 level.sendParticles(ParticleTypes.GUST, mob.getX(), mob.getY() + 0.3, mob.getZ(), 1, 0, 0, 0, 0);
             } else if (st.dashFire == 0 && now >= st.dashAt && dist >= 4 && dist <= 12) {
                 st.dashFire = now + 10; // 0.5 s crouch / wind-up
@@ -293,7 +293,7 @@ public final class EnhancedMobs {
             st.leapAt = now + 100;
             Vec3 dir = target.position().subtract(mob.position()).multiply(1, 0, 1).normalize();
             mob.setDeltaMovement(dir.x * 0.6, 0.75, dir.z * 0.6);
-            mob.needsSync = true;
+            mob.syncVelocity = true;
             mob.addEffect(new MobEffectInstance(MobEffects.SLOW_FALLING, 40, 0, false, false));
             level.sendParticles(ParticleTypes.CLOUD, mob.getX(), mob.getY(), mob.getZ(), 8, 0.3, 0.05, 0.3, 0.02);
             level.playSound(null, mob.blockPosition(), SoundEvents.GOAT_LONG_JUMP, SoundSource.HOSTILE, 0.8f, 1f);
@@ -342,7 +342,7 @@ public final class EnhancedMobs {
         }
         mob.snapTo(p.getX(), p.getY() + p.getBbHeight() * 0.85, p.getZ(), mob.getYRot(), mob.getXRot());
         mob.setDeltaMovement(Vec3.ZERO);
-        mob.needsSync = true;
+        mob.syncVelocity = true;
     }
 
     private static void tickRecruiter(ServerLevel level, Mob mob, EnhancedData data, State st, long now) {

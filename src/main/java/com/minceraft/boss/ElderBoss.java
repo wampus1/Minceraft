@@ -79,6 +79,7 @@ public final class ElderBoss implements Bosses.Controller {
         bar.setProgress(g.getHealth() / g.getMaxHealth());
         if (now % 100 == 0 && !players.isEmpty()) BossUtil.scaleHealth(g, BASE_HEALTH, PER_PLAYER, players.size());
         if (players.isEmpty()) { attack = Attack.NONE; return true; }
+        ElderArena.ensure(level, g);
         float ratio = g.getHealth() / g.getMaxHealth();
         if (!summoned && ratio <= 0.66f) summon(level);
         boolean fast = ratio <= 0.33f;
@@ -227,13 +228,13 @@ public final class ElderBoss implements Bosses.Controller {
         }
         if (t < DASH_WINDUP + DASH_TIME) {
             g.setDeltaMovement(aim.scale(1.3));
-            g.needsSync = true;
+            g.syncVelocity = true;
             level.sendParticles(ParticleTypes.BUBBLE, g.getX(), g.getY() + 0.8, g.getZ(), 6, 0.5, 0.5, 0.5, 0.05);
             for (ServerPlayer p : BossUtil.playersNear(g, 3)) {
                 if (hitThisAttack.add(p.getUUID())) {
                     p.hurtServer(level, level.damageSources().mobAttack(g), 8f);
                     p.push(aim.x * 1.2, 0.4, aim.z * 1.2);
-                    p.needsSync = true;
+                    p.syncVelocity = true;
                 }
             }
             return;

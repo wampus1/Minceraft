@@ -197,7 +197,7 @@ public final class Enchants {
                 attacker.addEffect(new MobEffectInstance(MobEffects.SLOWNESS, 30, 2));
                 attacker.addEffect(new MobEffectInstance(MobEffects.WEAKNESS, 30, 0));
                 if (attacker instanceof Mob m) m.getNavigation().stop();
-                attacker.needsSync = true;
+                attacker.syncVelocity = true;
                 level.playSound(null, p.blockPosition(), SoundEvents.SHIELD_BLOCK.value(), SoundSource.PLAYERS, 1f, 1.3f);
                 level.playSound(null, p.blockPosition(), SoundEvents.ANVIL_LAND, SoundSource.PLAYERS, 0.3f, 2f);
                 Vec3 mid = p.getEyePosition().add(attacker.getEyePosition()).scale(0.5);
@@ -220,7 +220,7 @@ public final class Enchants {
         LUNGE_READY.put(p.getUUID(), now + LUNGE_COOLDOWN);
         Vec3 look = p.getLookAngle().multiply(1, 0, 1).normalize();
         p.setDeltaMovement(look.x * 1.35, 0.2, look.z * 1.35); // about 4 blocks
-        p.needsSync = true;
+        p.syncVelocity = true;
         ServerLevel level = (ServerLevel) p.level();
         level.playSound(null, p.blockPosition(), SoundEvents.PLAYER_ATTACK_SWEEP, SoundSource.PLAYERS, 0.8f, 1.4f);
         level.playSound(null, p.blockPosition(), SoundEvents.BREEZE_JUMP, SoundSource.PLAYERS, 0.6f, 1.2f);
@@ -258,7 +258,7 @@ public final class Enchants {
         target.addEffect(new MobEffectInstance(MobEffects.SLOWNESS, 20, 9, false, false, true));
         if (target instanceof Mob m) m.getNavigation().stop();
         target.setDeltaMovement(0, Math.min(0, target.getDeltaMovement().y), 0);
-        target.needsSync = true;
+        target.syncVelocity = true;
         level.sendParticles(ParticleTypes.ENCHANTED_HIT, target.getX(), target.getY() + 0.2, target.getZ(), 10, 0.3, 0.1, 0.3, 0.05);
         level.playSound(null, target.blockPosition(), SoundEvents.CHAIN_PLACE, SoundSource.PLAYERS, 1f, 0.8f);
     }
@@ -275,7 +275,7 @@ public final class Enchants {
             if (dist > 2 && dist < 48) {
                 Vec3 pull = to.normalize().scale(Math.min(2.6, 0.6 + dist * 0.09));
                 owner.setDeltaMovement(pull.x, pull.y * 0.8 + 0.45, pull.z);
-                owner.needsSync = true;
+                owner.syncVelocity = true;
                 owner.fallDistance = 0;
                 level.playSound(null, owner.blockPosition(), SoundEvents.FISHING_BOBBER_RETRIEVE, SoundSource.PLAYERS, 1f, 0.6f);
             }
@@ -293,7 +293,7 @@ public final class Enchants {
             arrow.setPos(at.x, at.y, at.z);
             arrow.setDeltaMovement(reflected.scale(0.75));
             arrow.addTag(BOUNCED);
-            arrow.needsSync = true;
+            arrow.syncVelocity = true;
             level.playSound(null, hit.getBlockPos(), SoundEvents.TRIDENT_HIT_GROUND, SoundSource.PLAYERS, 0.8f, 1.6f);
             level.sendParticles(ParticleTypes.CRIT, at.x, at.y, at.z, 6, 0.05, 0.05, 0.05, 0.1);
             return true;
@@ -313,7 +313,7 @@ public final class Enchants {
         if (dist < 1.5) return;
         Vec3 pull = to.normalize().scale(Math.min(2.2, 0.5 + dist * 0.1));
         owner.setDeltaMovement(pull.x, pull.y * 0.8 + 0.4, pull.z);
-        owner.needsSync = true;
+        owner.syncVelocity = true;
         owner.fallDistance = 0;
         level.playSound(null, owner.blockPosition(), SoundEvents.FISHING_BOBBER_RETRIEVE, SoundSource.PLAYERS, 1f, 0.8f);
     }
@@ -409,7 +409,7 @@ public final class Enchants {
             if (wall != null) {
                 Vec3 away = new Vec3(-wall.getStepX(), 0, -wall.getStepZ());
                 p.setDeltaMovement(away.x * 0.45, 0.62, away.z * 0.45);
-                p.needsSync = true;
+                p.syncVelocity = true;
                 p.fallDistance = 0;
                 BlockPos wallPos = p.blockPosition().relative(wall);
                 BlockState ws = p.level().getBlockState(wallPos);

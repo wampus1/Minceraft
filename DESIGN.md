@@ -51,13 +51,13 @@ Server-wide progression: Iron → Diamond → Redstone → Dimensional → Encha
 - Boss Keys also drop from ominous vaults (5% per opening).
 
 ## 5. Bosses ✅
-- **Elder Guardian**: one per monument (central chamber), 400 HP (+50%/extra player), boss bar, dash, block-piercing laser (not monument blocks), wall-bouncing prismatic laser below 50%, Mining Fatigue II; summons guardians at 66%. Drops 1 Elder Eye.
-- **Warden**: 16 melee, 500 HP (+40%/extra player), boss bar, one per ancient city; telegraphed sonic boom, seismic slam rings, sculk eruptions, darkness pulses; aggro follows loudest vibration; immune to dripstone/anvils/suffocation/fall/lava; burrows to unreachable targets. Drops Warden Catalyst.
+- **Elder Guardian**: one per monument (the top penthouse, hollowed on first approach into a hall 5 blocks wider each side and up to 5 taller, under the sea surface), 400 HP (+50%/extra player), boss bar, dash, block-piercing laser (not monument blocks), wall-bouncing prismatic laser below 50%, Mining Fatigue II; summons guardians at 66%. Drops 1 Elder Eye.
+- **Warden**: 16 melee, 500 HP (+40%/extra player), boss bar, one per ancient city; telegraphed sonic boom (tracks the target, locks 0.5 s before firing), seismic slam rings that follow the terrain (up 4, down 6), sculk eruptions, darkness pulses; aggro follows loudest vibration; immune to dripstone/anvils/suffocation/fall/lava; burrows to unreachable targets. Drops Warden Catalyst.
 - **Boss vault** (opened by a Boss Key): bullet-hell Wither, 600 HP (+300/extra player), spiral/fan/ring/homing skull patterns, shield phase at 50%, arena hazards at 20%. Drops the Boss Core.
 - Implementation notes:
   - The vault is not carved into the trial chamber. Each chamber gets a sealed **Boss Vault Gate** (placed in its first room the first time a player walks in). Using a Boss Key on it takes everyone within 8 blocks into a closed 41×41 arena in a separate void dimension (`minceraft:boss_vault`, one arena per chamber at x = n·512). Players come back to the gate 15 s after a win; if everyone dies or leaves, the arena resets and the key is spent.
   - Skulls are server-moved item displays (wither skeleton skulls) flying flat at chest height, so they're dodged by moving, not jumping. Blue glowing homing skulls can be shot down with arrows. Skulls chip away the tuff-brick cover pillars. Phase 2 (≤50%): the vanilla wither armor turns on (arrows bounce), it drops into melee reach and summons wither skeletons (max 4). Phase 3 (≤20%): the floor withers inward 3 blocks every 10 s (soul soil + wither roses) down to radius 8, and patterns overlap.
-  - Elder Guardian: the two wing elders are removed when they load, leaving the core-room one. Its lasers are telegraphed with particle lines; the normal laser breaks up to 3 non-monument blocks in its path.
+  - Elder Guardian: the two wing elders are removed when they load, leaving the penthouse one; its room is enlarged once (`boss/ElderArena`). Its lasers are telegraphed with particle lines; the normal laser breaks up to 3 non-monument blocks in its path.
   - Warden: only one boss Warden per 160 blocks (extras despawn on load). The vanilla instant sonic boom is replaced by a 1.5 s telegraphed one, and darkness pulses every 30 s instead of 6 s.
 
 ## 6. Caving ✅
@@ -107,7 +107,7 @@ Implementation notes (✅):
 - **Durability**: no wear from use. Each death removes 1 point from every damageable item. Points: wood 1, stone 2, copper 2, gold 2, iron 3, diamond 4, netherite 5. At 0 the item is broken (no effect) until repaired with its tier's **repair kit** at an anvil. No loss within 20 min of the previous death.
 - **Food**: no hunger bar, no natural regen. Regen foods eat in 0.5–2 s and give Regen II; heart foods eat in 1–4 s and heal instantly. Meals from a Cooking Pot: 3–6 ingredients + 1 seasoning per ingredient + a platter; placed as a block showing each food; each bite eats one chosen ingredient and gives that ingredient's long, low-impact effect (30 min–3 h).
 - **Combat**: wind charge cooldown 5 s; mace smash bonus capped at +12; potions stack to 6 with shared cooldowns.
-- **Elytra**: no firework boost; campfires (20 blocks) and soul campfires (30) lift gliders; erupting geysers lift ~40.
+- **Elytra**: no firework boost; campfires (20 blocks) and soul campfires (30) lift gliders in a 3-wide plume; erupting geysers lift ~40.
 - **Cloud Boots**: air-walk near Cloud Blocks (puffs placed under the feet from the player's Y change, since the server doesn't know player velocity); air jet on a fresh jump press after ≥4 ticks airborne, sent to the client as a motion packet; 6 s cooldown.
 
 ## 8. Enchantments ✅ and villagers ✅

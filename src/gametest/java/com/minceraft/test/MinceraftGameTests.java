@@ -1,5 +1,6 @@
 package com.minceraft.test;
 
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.core.BlockPos;
 import com.minceraft.data.MinceraftState;
 import com.minceraft.data.PlayerRecord;
@@ -491,6 +492,7 @@ public class MinceraftGameTests {
         BlockPos fire = h.absolutePos(new BlockPos(1, 1, 1));
         h.getLevel().setBlockAndUpdate(fire, net.minecraft.world.level.block.Blocks.CAMPFIRE.defaultBlockState());
         check(h, com.minceraft.survival.Gliding.liftAt(h.getLevel(), fire.above(5)) > 0, "no lift at 5");
+        check(h, com.minceraft.survival.Gliding.plumeAt(h.getLevel(), fire.above(5).east()) > 0, "plume is not 3 wide");
         var camp = net.minecraft.world.level.block.Blocks.CAMPFIRE.defaultBlockState();
         var soul = net.minecraft.world.level.block.Blocks.SOUL_CAMPFIRE.defaultBlockState();
         check(h, com.minceraft.survival.Gliding.heat(camp, 20) > 0 && com.minceraft.survival.Gliding.heat(camp, 21) == 0, "campfire range");
@@ -1198,6 +1200,46 @@ public class MinceraftGameTests {
         check(h, menu.getSlot(com.minceraft.shrine.ShrineBlockEntity.MODIFIER_SLOT).mayPlace(new ItemStack(net.minecraft.world.item.Items.GLOWSTONE_DUST)), "glowstone refused");
         check(h, shrine.data().get(com.minceraft.shrine.ShrineBlockEntity.DATA_STATE) == com.minceraft.shrine.ShrineBlockEntity.STATE_WAITING, "state not waiting");
         cleanup(h);
+        h.succeed();
+    }
+
+    @GameTest
+    public void elderArenaGrowsThePenthouse(GameTestHelper h) {
+        var level = h.getLevel();
+        BlockPos base = h.absolutePos(new BlockPos(1, 30, 1));
+        var room = new net.minecraft.world.level.levelgen.structure.BoundingBox(base.getX(), base.getY(), base.getZ(), base.getX() + 13, base.getY() + 4, base.getZ() + 13);
+        BlockPos oldFloor = new BlockPos(room.minX() + 6, room.minY() - 1, room.minZ() + 6);
+        level.setBlockAndUpdate(oldFloor, Blocks.STONE.defaultBlockState());
+        var hall = com.minceraft.boss.ElderArena.hall(room, Integer.MAX_VALUE);
+        com.minceraft.boss.ElderArena.build(level, room, Integer.MAX_VALUE);
+        check(h, hall.getXSpan() >= room.getXSpan() + 10 && hall.getYSpan() > room.getYSpan(), "hall not bigger: " + hall);
+        check(h, com.minceraft.boss.ElderArena.hall(room, room.maxY() + 2).maxY() == room.maxY() + 2, "hall ignores the sea cap");
+        check(h, level.getBlockState(new BlockPos(hall.minX() + 1, hall.maxY(), hall.minZ() + 1)).is(Blocks.WATER), "hall corner not water");
+        check(h, level.getBlockState(new BlockPos(room.minX() + 6, room.minY() + 2, room.minZ() + 6)).is(Blocks.WATER), "old room not flooded");
+        check(h, level.getBlockState(oldFloor).is(Blocks.STONE), "penthouse floor replaced");
+        var wall = level.getBlockState(new BlockPos(hall.minX() - 1, hall.minY() + 1, hall.minZ() + 5));
+        check(h, wall.is(Blocks.PRISMARINE_BRICKS) || wall.is(Blocks.DARK_PRISMARINE) || wall.is(Blocks.SEA_LANTERN), "no wall: " + wall);
+        check(h, !level.getBlockState(new BlockPos(hall.minX(), hall.maxY() + 1, hall.minZ())).isAir(), "no ceiling");
+        check(h, !level.getBlockState(new BlockPos(hall.minX(), hall.minY() - 1, hall.minZ())).isAir(), "no new floor");
+        for (BlockPos p : BlockPos.betweenClosed(hall.minX() - 1, hall.minY() - 1, hall.minZ() - 1, hall.maxX() + 1, hall.maxY() + 1, hall.maxZ() + 1))
+            level.setBlock(p, Blocks.AIR.defaultBlockState(), 2);
+        h.succeed();
+    }
+
+    @GameTest
+    public void wardenSlamFollowsTheGround(GameTestHelper h) {
+        var level = h.getLevel();
+        BlockPos floor = h.absolutePos(new BlockPos(2, 1, 2));
+        level.setBlockAndUpdate(floor, Blocks.STONE.defaultBlockState());
+        level.setBlockAndUpdate(floor.above(), Blocks.STONE.defaultBlockState());
+        level.setBlockAndUpdate(floor.above(2), Blocks.STONE.defaultBlockState()); // a step 3 up
+        double from = floor.getY() - 0.0;
+        int y = com.minceraft.boss.WardenBoss.slamGround(level, floor.getX() + 0.5, floor.getZ() + 0.5, from);
+        check(h, y == floor.getY() + 3, "wave doesn't climb the step: " + y + " vs " + (floor.getY() + 3));
+        level.setBlockAndUpdate(floor.above(2), Blocks.AIR.defaultBlockState());
+        level.setBlockAndUpdate(floor.above(), Blocks.AIR.defaultBlockState());
+        y = com.minceraft.boss.WardenBoss.slamGround(level, floor.getX() + 0.5, floor.getZ() + 0.5, floor.getY() + 2);
+        check(h, y == floor.getY() + 1, "wave doesn't drop into a dip: " + y + " floor " + floor.getY());
         h.succeed();
     }
 

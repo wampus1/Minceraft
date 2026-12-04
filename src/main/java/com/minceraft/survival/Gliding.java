@@ -13,7 +13,8 @@ import net.minecraft.world.phys.Vec3;
 
 /**
  * Rising heat lifts elytra gliders: a lit campfire up to 20 blocks below, a soul campfire up to 30,
- * an erupting geyser up to 40. Only the column straight below the player is checked, every other tick.
+ * an erupting geyser up to 40. The columns under the player and around it (a 3x3 plume) are checked every other tick.
+ * Players move themselves, so the new velocity is sent straight to the gliding player's client.
  */
 public final class Gliding {
     private static final int MAX_SCAN = 40;
@@ -24,13 +25,13 @@ public final class Gliding {
         if (server.getTickCount() % 2 != 0) return;
         for (ServerPlayer p : server.getPlayerList().getPlayers()) {
             if (!p.isFallFlying()) continue;
-            double lift = liftAt((ServerLevel) p.level(), p.blockPosition());
+            double lift = plumeAt((ServerLevel) p.level(), p.blockPosition());
             if (lift <= 0) continue;
-            Vec3 v = p.getDeltaMovement();
-            double cap = lift > 0.2 ? 1.2 : 0.8;
+            Vec3 v = p.getKnownMovement(); // the server's own copy of a player's velocity is stale
+            double cap = lift > 0.3 ? 1.4 : 1.0;
             if (v.y >= cap) continue;
-            p.setDeltaMovement(v.x, Math.min(cap, v.y + lift), v.z);
-            p.needsSync = true;
+            p.setDeltaMovement(v.x, Math.min(cap, Math.max(v.y, 0) + lift), v.z);
+            p.connection.send(new net.minecraft.network.protocol.game.ClientboundSetEntityMotionPacket(p));
             p.resetFallDistance();
         }
     }
@@ -39,16 +40,23 @@ public final class Gliding {
     public static double heat(BlockState s, int distance) {
         if (s.getBlock() instanceof CampfireBlock) {
             if (!s.getValue(CampfireBlock.LIT)) return 0;
-            return distance <= (s.is(Blocks.SOUL_CAMPFIRE) ? 30 : 20) ? 0.16 : 0;
+            return distance <= (s.is(Blocks.SOUL_CAMPFIRE) ? 30 : 20) ? 0.24 : 0;
         }
         if (s.getBlock() instanceof PotentSulfurBlock) {
             PotentSulfurState st = s.getValue(PotentSulfurBlock.STATE);
-            return (st == PotentSulfurState.ERUPTING || st == PotentSulfurState.CONTINUOUS) && distance <= MAX_SCAN ? 0.25 : 0;
+            return (st == PotentSulfurState.ERUPTING || st == PotentSulfurState.CONTINUOUS) && distance <= MAX_SCAN ? 0.36 : 0;
         }
         return -1;
     }
 
-    /** Upward push per 2 ticks from heat below {@code pos}, or 0. */
+    /** The strongest lift from heat below {@code pos} or the eight columns around it, so a plume is 3 blocks wide. */
+    public static double plumeAt(ServerLevel level, BlockPos pos) {
+        double best = 0;
+        for (int dx = -1; dx <= 1; dx++) for (int dz = -1; dz <= 1; dz++) best = Math.max(best, liftAt(level, pos.offset(dx, 0, dz)));
+        return best;
+    }
+
+    /** Upward push per 2 ticks from heat straight below {@code pos}, or 0. */
     public static double liftAt(ServerLevel level, BlockPos pos) {
         BlockPos.MutableBlockPos m = pos.mutable();
         for (int d = 1; d <= MAX_SCAN; d++) {
