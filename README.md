@@ -75,7 +75,7 @@ Costs and payouts can be edited in `config/minceraft.json`.
 
 ### Caving: deeper monsters
 - Below Y 0, monsters get up to +25% health, +15% damage and +10% speed (full at Y −64).
-- Some become **enhanced**: slightly bigger, with a faint purple aura. The chance is up to 5% from depth plus up to 5% from disturbance, −1% per light source within 12 blocks, capped at 10%. Spawner mobs never are.
+- Some become **enhanced**: a quarter bigger, with a purple aura (spawn-egg and /summon mobs roll too). The chance is up to 5% from depth plus up to 5% from disturbance, −1% per light source within 12 blocks, capped at 10%. Spawner mobs never are.
 - Enhanced mobs get 1–3 of: **Dash, Leaper, Ride, Poison, Buddies, Recruiter, Prepared, Effective, Climber, Explody, Shell, Regenerative, Lightsnuffer, Splitter**. Each has its own warning sign (wind-up whoosh, cloud puffs, dripping slime, recruit beam, scraping, hissing, arrows pinging off, green sparkles, an inhale and smoke, pink wobble).
 - If players dealt at least half the damage, an enhanced mob drops one reward roll per ability (XP bottles, bread, steak, copper, iron, gold, golden apple, diamonds, or a low-level book once the Enchanting Age arrives), and has a 10% chance of a Deep Shard.
 

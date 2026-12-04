@@ -69,7 +69,7 @@ public final class EnhancedMobs {
     private static final Identifier DEPTH_ID = Identifier.fromNamespaceAndPath(Minceraft.MOD_ID, "depth");
     private static final Identifier SCALE_ID = Identifier.fromNamespaceAndPath(Minceraft.MOD_ID, "enhanced_scale");
     private static final Identifier SPLIT_ID = Identifier.fromNamespaceAndPath(Minceraft.MOD_ID, "split");
-    private static final DustParticleOptions AURA = new DustParticleOptions(0x9B5DE5, 0.7f);
+    private static final DustParticleOptions AURA = new DustParticleOptions(0x9B5DE5, 1.1f);
     private static final DustParticleOptions RECRUIT_BEAM = new DustParticleOptions(0xC060FF, 0.9f);
     private static final DustParticleOptions WOBBLE = new DustParticleOptions(0xF08CB0, 0.8f);
 
@@ -111,7 +111,9 @@ public final class EnhancedMobs {
             mob.addTag(EnhancedData.NO_ENHANCE);
             return;
         }
-        if (reason == EntitySpawnReason.NATURAL || reason == EntitySpawnReason.EVENT || reason == EntitySpawnReason.REINFORCEMENT) {
+        // Spawn eggs, dispensers and /summon roll like natural spawns, so what players test matches what they meet.
+        if (reason == EntitySpawnReason.NATURAL || reason == EntitySpawnReason.EVENT || reason == EntitySpawnReason.REINFORCEMENT
+                || reason == EntitySpawnReason.SPAWN_ITEM_USE || reason == EntitySpawnReason.DISPENSER || reason == EntitySpawnReason.COMMAND) {
             QUEUE.add(new Pending(mob, reason));
         }
     }
@@ -204,7 +206,9 @@ public final class EnhancedMobs {
         }
         EnhancedData data = new EnhancedData(abilities, reward, 0);
         mob.setAttached(EnhancedData.TYPE, data);
-        addModifier(mob, Attributes.SCALE, SCALE_ID, 0.15);
+        addModifier(mob, Attributes.SCALE, SCALE_ID, 0.25);
+        level.sendParticles(ParticleTypes.REVERSE_PORTAL, mob.getX(), mob.getY() + mob.getBbHeight() * 0.5, mob.getZ(), 24,
+                mob.getBbWidth() * 0.5, mob.getBbHeight() * 0.4, mob.getBbWidth() * 0.5, 0.02);
         mob.setPersistenceRequired();
         if (data.has(Ability.BUDDIES)) spawnBuddies(level, mob);
         if (data.has(Ability.PREPARED)) equipArmor(mob, level.getRandom());
@@ -258,9 +262,10 @@ public final class EnhancedMobs {
 
         if (st.clingTo != null) tickCling(mob, st, now);
 
-        if ((now + mob.getId()) % 10 == 0) {
-            level.sendParticles(AURA, mob.getX(), mob.getY() + mob.getBbHeight() * 0.5, mob.getZ(), 2,
-                    mob.getBbWidth() * 0.4, mob.getBbHeight() * 0.3, mob.getBbWidth() * 0.4, 0);
+        if ((now + mob.getId()) % 5 == 0) {
+            level.sendParticles(AURA, mob.getX(), mob.getY() + mob.getBbHeight() * 0.5, mob.getZ(), 3,
+                    mob.getBbWidth() * 0.45, mob.getBbHeight() * 0.35, mob.getBbWidth() * 0.45, 0);
+
             if (data.has(Ability.POISON)) level.sendParticles(ParticleTypes.ITEM_SLIME, mob.getX(), mob.getY() + mob.getBbHeight() * 0.6, mob.getZ(), 1, 0.2, 0.2, 0.2, 0);
             if (data.has(Ability.SPLITTER)) level.sendParticles(WOBBLE, mob.getX(), mob.getY() + mob.getBbHeight() * 0.5, mob.getZ(), 1, 0.3, 0.3, 0.3, 0);
         }

@@ -595,6 +595,19 @@ public class MinceraftGameTests {
         h.succeed();
     }
 
+    @GameTest(maxTicks = 20)
+    public void spawnEggMobsRollLikeNaturalSpawns(GameTestHelper h) {
+        var level = h.getLevel();
+        BlockPos deep = new BlockPos(h.absolutePos(BlockPos.ZERO).getX(), -50, h.absolutePos(BlockPos.ZERO).getZ());
+        var zombie = net.minecraft.world.entity.EntityTypes.ZOMBIE.spawn(level, deep, net.minecraft.world.entity.EntitySpawnReason.SPAWN_ITEM_USE);
+        check(h, zombie != null, "zombie spawned");
+        h.runAfterDelay(2, () -> {
+            check(h, zombie.getMaxHealth() > 20.0f, "a spawn-egg zombie at Y -50 got the depth bonus, so it rolled: " + zombie.getMaxHealth());
+            zombie.discard();
+            h.succeed();
+        });
+    }
+
     @GameTest(maxTicks = 60)
     public void enhancedMobAbilitiesWork(GameTestHelper h) {
         var level = h.getLevel();
