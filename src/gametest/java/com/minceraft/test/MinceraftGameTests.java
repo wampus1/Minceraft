@@ -1101,4 +1101,34 @@ public class MinceraftGameTests {
         cleanup(h);
         h.succeed();
     }
+
+    @GameTest(maxTicks = 120)
+    public void statueBuildsStoneFigureHoldingHeart(GameTestHelper h) {
+        var level = h.getLevel();
+        var heart = h.absolutePos(new BlockPos(4, 5, 4));
+        com.minceraft.statue.StatueBuilder.build(level, heart, net.minecraft.core.Direction.NORTH);
+        check(h, level.getBlockState(heart).is(com.minceraft.registry.ModBlocks.STATUE), "no heart block");
+        // Plinth centre: 2 behind (south of) the heart and 4 below.
+        var origin = heart.south(2).below(4);
+        check(h, level.getBlockState(origin.offset(2, 0, 2)).is(net.minecraft.world.level.block.Blocks.CHISELED_STONE_BRICKS), "no plinth corner");
+        check(h, level.getBlockState(origin.above(6)).is(net.minecraft.world.level.block.Blocks.CHISELED_STONE_BRICKS), "no head");
+        check(h, level.getBlockState(origin.above(5).east(2)).is(net.minecraft.world.level.block.Blocks.POLISHED_ANDESITE), "no shoulder");
+        check(h, level.getBlockState(heart.east()).is(net.minecraft.world.level.block.Blocks.POLISHED_ANDESITE_SLAB)
+                && level.getBlockState(heart.west()).is(net.minecraft.world.level.block.Blocks.POLISHED_ANDESITE_SLAB), "no hands beside heart");
+        check(h, com.minceraft.statue.StatueBuilder.isPartOfStatue(level, origin.above(3)), "robe not part of statue");
+        int solid = 0;
+        for (var p : BlockPos.betweenClosed(origin.offset(-2, 0, -2), origin.offset(2, 8, 2))) if (!level.getBlockState(p).isAir()) solid++;
+        check(h, solid >= 45 && solid <= 90, "statue size " + solid);
+        h.runAfterDelay(40, () -> {
+            var hearts = level.getEntitiesOfClass(net.minecraft.world.entity.Display.ItemDisplay.class, new net.minecraft.world.phys.AABB(heart).inflate(1),
+                    d -> d.entityTags().contains(com.minceraft.statue.StatueBuilder.HEART_TAG));
+            check(h, hearts.size() == 1, "floating hearts: " + hearts.size());
+            check(h, hearts.get(0).getItemStack().is(com.minceraft.registry.ModItems.HEART_TOKEN), "heart shows wrong item");
+            level.setBlockAndUpdate(heart, net.minecraft.world.level.block.Blocks.AIR.defaultBlockState());
+            check(h, hearts.get(0).isRemoved(), "heart display left behind");
+            for (var p : BlockPos.betweenClosed(origin.offset(-2, 0, -2), origin.offset(2, 8, 2)))
+                level.setBlock(p, net.minecraft.world.level.block.Blocks.AIR.defaultBlockState(), 2);
+            h.succeed();
+        });
+    }
 }

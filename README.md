@@ -24,7 +24,7 @@ On first start the server writes `config/minceraft.json`; every number in it can
 - Logging out within 15 seconds of being hit by a player counts as a death.
 
 ### The Statue of the Ages
-An operator places it at spawn with `/minceraft statue` (or from the Operator Utilities creative tab). Right-click it to:
+An operator raises it at spawn with `/minceraft statue` (or from the Operator Utilities creative tab): a robed stone figure on a plinth, 5 blocks wide and 8 tall, holding a floating heart out in front of it. Survival players can't break it. Right-click the heart to:
 - **Make a Heart Gift** once every 3 *active days* (a day you play 5+ minutes). The gift gives another player +2 max hearts. You can't use your own, and it fades when your next gift is ready.
 - **Give hearts** to a player standing at the statue (they must accept).
 - **See the current age and contribute** to the next one.
@@ -123,7 +123,7 @@ Stat enchantments (Protection, Sharpness, Efficiency, Unbreaking, Mending, Fortu
 |---|---|---|
 | `/hearts [player]` | everyone | Show max hearts and gift status |
 | `/hearts accept\|deny` | everyone | Answer a heart transfer |
-| `/minceraft statue` | ops | Place a statue where you stand |
+| `/minceraft statue` | ops | Build the statue just in front of you, facing you |
 | `/minceraft hearts <player> <n>` | ops | Set someone's max hearts |
 | `/minceraft resetgift <player>` | ops | Make someone's heart gift available |
 | `/minceraft age` | ops | Show the current age |

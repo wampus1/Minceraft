@@ -3,7 +3,13 @@ package com.minceraft.statue;
 import com.minceraft.registry.ModBlocks;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.util.RandomSource;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.block.RenderShape;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.InteractionResult;
@@ -22,9 +28,13 @@ import net.minecraft.world.phys.shapes.VoxelShape;
 /**
  * The statue at spawn. Players use it to make heart gifts, give hearts to each other,
  * contribute to the next age and collect items waiting for them.
+ * The block itself is the heart the stone figure holds out (see {@link StatueBuilder}); it renders
+ * as a floating, spinning Heart Token.
  */
 public final class StatueBlock extends HorizontalDirectionalBlock {
-    private static final VoxelShape SHAPE = Block.box(1, 0, 1, 15, 24, 15);
+    private static final VoxelShape SHAPE = Block.box(3, 2, 3, 13, 14, 13);
+    /** Ticks per quarter turn of the floating heart. */
+    private static final int SPIN_TICKS = 30;
 
     public StatueBlock(Properties properties) {
         super(properties);
@@ -43,8 +53,42 @@ public final class StatueBlock extends HorizontalDirectionalBlock {
     protected VoxelShape getShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext ctx) { return SHAPE; }
 
     @Override
+    protected RenderShape getRenderShape(BlockState state) { return RenderShape.INVISIBLE; }
+
+    @Override
+    public void setPlacedBy(Level level, BlockPos pos, BlockState state, LivingEntity by, ItemStack stack) {
+        // Placed from the creative tab: raise the stone figure around it.
+        if (level instanceof ServerLevel sl && by != null) StatueBuilder.build(sl, pos, state.getValue(FACING));
+    }
+
+    @Override
+    protected void onPlace(BlockState state, Level level, BlockPos pos, BlockState oldState, boolean movedByPiston) {
+        if (level instanceof ServerLevel sl && !oldState.is(this)) {
+            StatueBuilder.ensureHeart(sl, pos);
+            sl.scheduleTick(pos, this, 1);
+        }
+    }
+
+    @Override
+    protected void tick(BlockState state, ServerLevel level, BlockPos pos, RandomSource random) {
+        StatueBuilder.ensureHeart(level, pos);
+        StatueBuilder.animate(level, pos, SPIN_TICKS);
+        if (random.nextInt(3) == 0)
+            level.sendParticles(ParticleTypes.HEART, pos.getX() + 0.5, pos.getY() + 1.0, pos.getZ() + 0.5, 1, 0.25, 0.1, 0.25, 0.0);
+        level.scheduleTick(pos, this, SPIN_TICKS);
+    }
+
+    @Override
+    protected void affectNeighborsAfterRemoval(BlockState state, ServerLevel level, BlockPos pos, boolean movedByPiston) {
+        if (!level.getBlockState(pos).is(this)) StatueBuilder.removeHeart(level, pos);
+        super.affectNeighborsAfterRemoval(state, level, pos, movedByPiston);
+    }
+
+    @Override
     protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player, BlockHitResult hit) {
         if (player instanceof ServerPlayer sp) {
+            // Statues from older versions have no spinning heart yet.
+            if (level instanceof ServerLevel sl && !sl.getBlockTicks().hasScheduledTick(pos, this)) sl.scheduleTick(pos, this, 1);
             level.playSound(null, pos, SoundEvents.AMETHYST_BLOCK_CHIME, SoundSource.BLOCKS, 1.0f, 0.9f);
             StatueMenu.open(sp, pos);
         }
@@ -54,7 +98,7 @@ public final class StatueBlock extends HorizontalDirectionalBlock {
     /** True if a statue block is within {@code radius} blocks of the player. */
     public static boolean isNearStatue(ServerPlayer player, int radius) {
         BlockPos center = player.blockPosition();
-        for (BlockPos p : BlockPos.betweenClosed(center.offset(-radius, -3, -radius), center.offset(radius, 3, radius))) {
+        for (BlockPos p : BlockPos.betweenClosed(center.offset(-radius, -6, -radius), center.offset(radius, 6, radius))) {
             if (player.level().getBlockState(p).is(ModBlocks.STATUE)) return true;
         }
         return false;

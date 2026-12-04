@@ -35,6 +35,7 @@ public class Minceraft implements ModInitializer {
         com.minceraft.enchant.Enchants.init();
         com.minceraft.boss.Bosses.init();
         com.minceraft.worldgen.WorldGen.init();
+        com.minceraft.statue.StatueBuilder.init();
         net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> {
             com.minceraft.cave.Disturbance.forget(handler.player.getUUID());
             com.minceraft.cloud.CloudBoots.forget(handler.player.getUUID());

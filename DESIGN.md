@@ -13,7 +13,7 @@ All numbers are defaults; they live in `config/minceraft.json`.
 - Combat log: leaving within 15 s of PvP damage counts as a death.
 
 ## 2. Statue of the Ages ✅
-Op-placed block at spawn (`/minceraft statue`), unbreakable in survival. Right-click opens a chest-style menu:
+Op-built at spawn (`/minceraft statue`, `StatueBuilder`): a 5×5×8 robed stone-brick figure on a plinth holding out the statue block, which renders as a spinning, bobbing Heart Token display. The figure and heart are unbreakable in survival. Right-click the heart opens a chest-style menu:
 - **Heart Gift**: every 3 *active days* (calendar day with ≥5 min online) a player can make a Heart Gift item worth +2 max hearts. The maker can't use it; it can be traded; it fades once the maker's next gift is available.
 - **Give hearts**: offer 1 (left-click) or 2 (right-click) of your own max hearts to a player within 8 blocks of the statue; they accept in chat. Floor and cap enforced.
 - **Contribute to the next age** (§4)
